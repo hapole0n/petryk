@@ -1,0 +1,9 @@
+{
+  "head_idle": {"loop": true, "frames": [{"frame": "head_idle", "ms": 1000}]},
+  "head_blink": {"loop": false, "frames": [{"frame": "head_blink", "ms": 140}]},
+  "head_ear": {"loop": false, "frames": [{"frame": "head_ear", "ms": 160}, {"frame": "head_idle", "ms": 110}, {"frame": "head_ear", "ms": 160}]},
+  "head_nose": {"loop": false, "frames": [{"frame": "head_nose", "ms": 110}, {"frame": "head_idle", "ms": 100}, {"frame": "head_nose", "ms": 110}]},
+  "to_finger": {"loop": false, "frames": [{"frame": "to_finger_0", "ms": 110}]},
+  "finger_idle": {"loop": true, "frames": [{"frame": "finger_idle", "ms": 450}, {"frame": "finger_sway", "ms": 450}]},
+  "to_head": {"loop": false, "frames": [{"frame": "to_finger_0", "ms": 110}]}
+}

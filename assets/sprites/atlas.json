@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "frameWidth": 32,
+  "frameHeight": 24,
+  "image": "atlas.png",
+  "frames": {
+    "head_0": {
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 24
+    },
+    "head_blink_0": {
+      "x": 33,
+      "y": 0,
+      "w": 32,
+      "h": 24
+    },
+    "head_blink_1": {
+      "x": 66,
+      "y": 0,
+      "w": 32,
+      "h": 24
+    },
+    "head_ear": {
+      "x": 99,
+      "y": 0,
+      "w": 32,
+      "h": 24
+    },
+    "head_nose": {
+      "x": 132,
+      "y": 0,
+      "w": 32,
+      "h": 24
+    },
+    "to_finger_0": {
+      "x": 165,
+      "y": 0,
+      "w": 32,
+      "h": 24
+    },
+    "to_finger_1": {
+      "x": 198,
+      "y": 0,
+      "w": 32,
+      "h": 24
+    },
+    "finger_0": {
+      "x": 231,
+      "y": 0,
+      "w": 32,
+      "h": 24
+    },
+    "finger_1": {
+      "x": 0,
+      "y": 25,
+      "w": 32,
+      "h": 24
+    },
+    "finger_2": {
+      "x": 33,
+      "y": 25,
+      "w": 32,
+      "h": 24
+    }
+  },
+  "animations": {
+    "head_idle": {
+      "loop": true,
+      "frames": [
+        {
+          "frame": "head_0",
+          "ms": 1000
+        }
+      ]
+    },
+    "head_blink": {
+      "loop": false,
+      "frames": [
+        {
+          "frame": "head_blink_0",
+          "ms": 84
+        },
+        {
+          "frame": "head_blink_1",
+          "ms": 120
+        },
+        {
+          "frame": "head_blink_0",
+          "ms": 84
+        }
+      ]
+    },
+    "head_ear": {
+      "loop": false,
+      "frames": [
+        {
+          "frame": "head_ear",
+          "ms": 120
+        },
+        {
+          "frame": "head_0",
+          "ms": 100
+        },
+        {
+          "frame": "head_ear",
+          "ms": 120
+        }
+      ]
+    },
+    "head_nose": {
+      "loop": false,
+      "frames": [
+        {
+          "frame": "head_nose",
+          "ms": 100
+        },
+        {
+          "frame": "head_0",
+          "ms": 84
+        },
+        {
+          "frame": "head_nose",
+          "ms": 100
+        },
+        {
+          "frame": "head_0",
+          "ms": 84
+        },
+        {
+          "frame": "head_nose",
+          "ms": 100
+        }
+      ]
+    },
+    "to_finger": {
+      "loop": false,
+      "frames": [
+        {
+          "frame": "to_finger_0",
+          "ms": 90
+        },
+        {
+          "frame": "to_finger_1",
+          "ms": 90
+        }
+      ]
+    },
+    "finger_idle": {
+      "loop": true,
+      "frames": [
+        {
+          "frame": "finger_0",
+          "ms": 350
+        },
+        {
+          "frame": "finger_1",
+          "ms": 350
+        },
+        {
+          "frame": "finger_0",
+          "ms": 350
+        },
+        {
+          "frame": "finger_2",
+          "ms": 350
+        }
+      ]
+    },
+    "to_head": {
+      "loop": false,
+      "frames": [
+        {
+          "frame": "to_finger_1",
+          "ms": 90
+        },
+        {
+          "frame": "to_finger_0",
+          "ms": 90
+        }
+      ]
+    }
+  }
+}
