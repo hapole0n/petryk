@@ -1,0 +1,11 @@
+<Project>
+  <!-- Shared by every project under this folder. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <Version>0.1.0</Version>
+    <Product>ClaudePetryk</Product>
+  </PropertyGroup>
+</Project>
