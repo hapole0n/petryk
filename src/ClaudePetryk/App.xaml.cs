@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using ClaudePetryk.Audio;
 using ClaudePetryk.Infrastructure;
 using ClaudePetryk.Rendering;
+using ClaudePetryk.Speech;
 using ClaudePetryk.Taskbar;
 using ClaudePetryk.UI;
 using ClaudePetryk.Usage;
@@ -14,12 +15,14 @@ namespace ClaudePetryk;
 
 /// <summary>
 /// WPF application for the UI modes: the taskbar widget with its popup, tooltip and menu. Normal mode shows
-/// <see cref="UsageService"/> data; --demo shows <see cref="DemoDriver"/> data and never touches the network. Everything here
-/// runs on the UI thread; data events are marshalled to it. Closing a window never ends the app; only Shutdown() does.
+/// <see cref="UsageService"/> data and listens for the wake word (<see cref="SpeechService"/>, the finger rules of
+/// <see cref="FingerController"/>); --demo shows <see cref="DemoDriver"/> data, never touches the network and never opens the
+/// microphone. Everything here runs on the UI thread; data events are marshalled to it. Closing a window never ends the app;
+/// only Shutdown() does.
 /// </summary>
 public partial class App : Application
 {
-    private static readonly MicState Mic = new(null, false, MicProblem.Error, "not wired in yet (phase 4b)");
+    private static readonly MicState DemoMic = new("Demo microphone (fake data)", true, MicProblem.None, null);
 
     private TaskbarHost _host = null!;
     private WidgetRenderer _renderer = null!;
@@ -27,9 +30,13 @@ public partial class App : Application
     private DetailsPopup _popup = null!;
     private WidgetTooltip _tooltip = null!;
     private WidgetMenu _menu = null!;
-    private DispatcherTimer _animation = null!, _hover = null!;
+    private DispatcherTimer _animation = null!, _hover = null!, _fingerTimer = null!;
     private UsageService? _usage;
+    private SpeechService? _speech;
+    private FingerController? _finger;
     private DemoDriver? _demo;
+    private MicState _mic = DemoMic;
+    private DateTimeOffset? _lastTrigger;
     private UsageView? _view;
     private WidgetTheme _theme;
     private PlacementFit? _fit;
@@ -39,9 +46,12 @@ public partial class App : Application
     private int _uiErrors;
     private SettingsWindow? _settings;
     private MicTestWindow? _micTest;
-    private ICalibrationSource? _calibration;
+    private DemoCalibrationSource? _demoCalibration;
 
     public AppMode Mode { get; init; }
+
+    /// <summary>--mic-file: normal mode with this WAV file played in place of the microphone (developer check).</summary>
+    public string? MicFile { get; init; }
 
     /// <summary>Use the top-level window from the start: set after the watchdog restarted a hung child surface.</summary>
     public bool ForceTopLevel { get; init; }
@@ -49,7 +59,8 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        Log.Info($"ClaudePetryk {ConsoleCommands.Version} started ({Mode}{(ForceTopLevel ? ", top-level window" : "")})");
+        Log.Info($"ClaudePetryk {ConsoleCommands.Version} started ({Mode}{(ForceTopLevel ? ", top-level window" : "")}"
+            + $"{(MicFile is null ? "" : ", microphone replaced by " + MicFile)})");
 
         var atlas = SpriteAtlas.LoadEmbedded();
         _renderer = new WidgetRenderer(atlas);
@@ -59,6 +70,8 @@ public partial class App : Application
         _animation.Tick += (_, _) => Animate();
         _hover = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _hover.Tick += (_, _) => ShowTooltip();
+        _fingerTimer = new DispatcherTimer();
+        _fingerTimer.Tick += (_, _) => ArmFinger();
 
         _popup = new DetailsPopup { RefreshStatusText = () => _refreshStatus ?? "" };
         _popup.RefreshRequested += RefreshNow;
@@ -93,8 +106,13 @@ public partial class App : Application
         _host.HoverChanged += OnHover;
         _host.Clicked += OnClick;
         _host.RightClicked += OnRightClick;
-        _host.Resumed += () => _usage?.OnResumedFromSleep();
+        _host.Resumed += () =>
+        {
+            _usage?.OnResumedFromSleep();
+            _speech?.Restart();
+        };
         _host.TimeChanged += () => _usage?.OnTimeChanged();
+        _host.DisplayStateChanged += on => _speech?.SetDisplayOn(on); // the first report comes right after Start
         _host.Start();
 
         if (Mode == AppMode.Demo)
@@ -106,10 +124,25 @@ public partial class App : Application
         }
         else
         {
-            var usage = _usage = UsageService.Create(AppSettings.Load(AppPaths.SettingsFile));
+            var settings = AppSettings.Load(AppPaths.SettingsFile);
+            var usage = _usage = UsageService.Create(settings);
             // Always render Current: with two threads composing, the events can arrive in either order.
             usage.ViewChanged += () => Dispatcher.BeginInvoke(DispatcherPriority.Normal, () => OnView(usage.Current));
             usage.Start();
+
+            var speech = _speech = new SpeechService(settings, MicFile);
+            _mic = speech.Mic;
+            _finger = new FingerController(TimeProvider.System, () =>
+            {
+                var s = speech.Settings;
+                return new FingerOptions(TimeSpan.FromSeconds(s.FingerHoldSeconds), TimeSpan.FromSeconds(s.FingerMaxSeconds),
+                    TimeSpan.FromSeconds(s.FingerCooldownSeconds));
+            });
+            _finger.FingerChanged += SetFinger;
+            speech.MicChanged += _ => Dispatcher.BeginInvoke(DispatcherPriority.Normal, () => OnMic(speech.Mic));
+            speech.WordDetected += w => Dispatcher.BeginInvoke(DispatcherPriority.Normal, () => OnWord(w));
+            speech.SpeechChanged += on => Dispatcher.BeginInvoke(DispatcherPriority.Normal, () => OnSpeech(on));
+            speech.Start(); // loads the models on the thread pool: the widget never waits for them
         }
 
         // Set last, so a failure above still ends the app. From here on one failed render or click must not remove the
@@ -126,7 +159,10 @@ public partial class App : Application
     {
         _animation?.Stop();
         _hover?.Stop();
+        _fingerTimer?.Stop();
         _demo?.Dispose();
+        _demoCalibration?.Dispose();
+        _speech?.Dispose();
         _usage?.Dispose();
         _host?.Dispose();
         Log.Info("ClaudePetryk stopped");
@@ -140,10 +176,49 @@ public partial class App : Application
         _view = view;
         if (view.UpdatedAtUtc > _refreshStatusAt)
             _refreshStatus = null; // data newer than the last "Refresh now" result: that result is old news
-        _popup.Update(view, Mic, null);
+        UpdatePopup();
+        Render();
+    }
+
+    /// <summary>The popup (when open) and an open tooltip show the latest data, microphone state and last trigger.</summary>
+    private void UpdatePopup()
+    {
+        if (_view is { } view)
+            _popup.Update(view, _mic, _lastTrigger);
         if (_tooltip.IsVisible)
             ShowTooltip(); // updates the text in place
-        Render();
+    }
+
+    private void OnMic(MicState mic)
+    {
+        _mic = mic;
+        UpdatePopup();
+    }
+
+    /// <summary>A wake word: FINGER and the popup's last trigger. The service has logged it.</summary>
+    private void OnWord(WakeWordEvent word)
+    {
+        _lastTrigger = word.Utc;
+        _finger?.OnWord();
+        ArmFinger();
+        UpdatePopup();
+    }
+
+    private void OnSpeech(bool speaking)
+    {
+        _finger?.OnSpeech(speaking);
+        ArmFinger();
+    }
+
+    /// <summary>Advances the finger rules to now and waits for their next deadline (no timer while the hare shows its head).</summary>
+    private void ArmFinger()
+    {
+        _fingerTimer.Stop();
+        if (_finger?.Tick() is { } delay)
+        {
+            _fingerTimer.Interval = delay > TimeSpan.Zero ? delay : TimeSpan.FromMilliseconds(1);
+            _fingerTimer.Start();
+        }
     }
 
     /// <summary>New data, theme, layout or DPI: picks the widest mode that fits the gap, renders the content, shows a frame.</summary>
@@ -197,7 +272,7 @@ public partial class App : Application
     {
         _hover.Stop();
         if (_view is { } view && _host.WidgetScreenRect is { } r && !_popup.IsOpen && !_menu.IsOpen)
-            _tooltip.ShowAt(r, UsageFormatter.Tooltip(view));
+            _tooltip.ShowAt(r, UsageFormatter.Tooltip(view) + (MicStatusText.TooltipHint(_mic) is { } hint ? "\n" + hint : ""));
     }
 
     private void OnClick()
@@ -239,7 +314,7 @@ public partial class App : Application
     {
         (_refreshStatus, _refreshStatusAt) = (text, DateTimeOffset.UtcNow);
         if (_view is { } view)
-            _popup.Update(view, Mic, null); // re-renders at once when open
+            _popup.Update(view, _mic, _lastTrigger); // re-renders at once when open
     }
 
     private void ShowSettings()
@@ -247,7 +322,11 @@ public partial class App : Application
         if (_settings is null)
         {
             var window = new SettingsWindow();
-            window.Saved += _ => Log.Info("Settings saved; the usage poll interval applies after a restart");
+            window.Saved += s =>
+            {
+                Log.Info("Settings saved; the usage poll interval applies after a restart");
+                _speech?.Apply(s); // microphone, sensitivity, speech model, debug recording: at once
+            };
             window.Closed += (_, _) => _settings = null;
             (_settings = window).Show();
         }
@@ -258,8 +337,7 @@ public partial class App : Application
     {
         if (_micTest is null)
         {
-            // shortcut: fake data until the microphone pipeline is wired in; the integration passes the real source.
-            var window = new MicTestWindow(_calibration ??= new DemoCalibrationSource(new MicState("Demo microphone (fake data)", true, MicProblem.None, null)));
+            var window = new MicTestWindow((ICalibrationSource?)_speech ?? (_demoCalibration ??= new DemoCalibrationSource(DemoMic)));
             window.Closed += (_, _) => _micTest = null;
             (_micTest = window).Show();
         }
@@ -277,6 +355,11 @@ public partial class App : Application
             var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
             if (Mode == AppMode.Demo)
                 start.ArgumentList.Add("--demo");
+            if (MicFile is not null)
+            {
+                start.ArgumentList.Add(Program.MicFileFlag);
+                start.ArgumentList.Add(MicFile);
+            }
             if (topLevel)
                 start.ArgumentList.Add(Program.TopLevelFlag);
             start.ArgumentList.Add(Program.RestartedFlag);

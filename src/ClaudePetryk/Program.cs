@@ -16,6 +16,9 @@ public static partial class Program
     /// <summary>Before <see cref="RestartedFlag"/>: the watchdog restarted a hung child surface; use the top-level window.</summary>
     public const string TopLevelFlag = "--top-level";
 
+    /// <summary>Developer check: normal mode with a looping 16 kHz mono WAV file in place of the microphone.</summary>
+    public const string MicFileFlag = "--mic-file";
+
     [STAThread]
     public static int Main(string[] args)
     {
@@ -47,6 +50,9 @@ public static partial class Program
         var topLevel = restarted && args is [.., TopLevelFlag];
         if (topLevel)
             args = args[..^1];
+        string? micFile = null;
+        if (args is [MicFileFlag, var wav])
+            (micFile, args) = (Path.GetFullPath(wav), []);
         var mode = ParseArgs(args);
         if (mode == AppMode.DevHostTest && DevHostTest.TryParseArgs(args, out var seconds, out var topmost))
         {
@@ -73,7 +79,7 @@ public static partial class Program
         }
         try
         {
-            var app = new App { Mode = mode.Value, ForceTopLevel = topLevel };
+            var app = new App { Mode = mode.Value, ForceTopLevel = topLevel, MicFile = micFile };
             app.InitializeComponent();
             return app.Run();
         }

@@ -21,7 +21,8 @@ public static class ConsoleCommands
         Write(output, """
             Usage: ClaudePetryk [--demo | --print-usage [--force] | --diagnostics]
             Developer checks: --dev-host-test [seconds] [--topmost] | --dev-render <folder> | --dev-ui [folder] [menu-test]
-              | --kws-file <wav-or-folder>... [--sensitivity 1-10] [--json] [--realtime]
+              | --dev-mic [seconds] [--release-test] | --kws-file <wav-or-folder>... [--sensitivity 1-10] [--json] [--realtime]
+              | --mic-file <16 kHz mono wav> (the widget with the file looping in place of the microphone)
             """);
         return 2;
     }

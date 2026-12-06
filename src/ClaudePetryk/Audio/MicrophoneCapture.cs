@@ -13,6 +13,17 @@ public sealed record MicState(string? DeviceName, bool Listening, MicProblem Pro
 /// <summary>A block of 16 kHz mono float samples in [-1, 1]; the span is valid only during the call.</summary>
 public delegate void SamplesHandler(ReadOnlySpan<float> mono16k);
 
+/// <summary>Where the 16 kHz audio comes from: <see cref="MicrophoneCapture"/>, or <see cref="WavFileSource"/> for --mic-file.</summary>
+public interface IAudioSource : IDisposable
+{
+    MicState State { get; }
+    event Action<MicState>? StateChanged;
+    event SamplesHandler? Samples;
+    void Start();
+    void SetDisplayOn(bool on);
+    void Restart();
+}
+
 /// <summary>
 /// Always-on capture from the built-in microphone: WASAPI shared mode, event-driven, 16 kHz mono float.
 /// Takes the saved device or the built-in one (<see cref="CaptureDevices.Resolve"/>, never the default device), reconnects
@@ -20,7 +31,7 @@ public delegate void SamplesHandler(ReadOnlySpan<float> mono16k);
 /// time on the thread pool (so COM lives in the MTA and the UI thread never waits on a device); <see cref="Samples"/> is
 /// raised on NAudio's capture thread.
 /// </summary>
-public sealed class MicrophoneCapture : IDisposable
+public sealed class MicrophoneCapture : IAudioSource
 {
     public const int SampleRate = 16000;
     private const int BufferMs = 100; // WASAPI buffer; the engine signals every ~10 ms
