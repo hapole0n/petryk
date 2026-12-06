@@ -79,6 +79,22 @@ public static class PopupText
             : $"in {sec} s";
     }
 
+    /// <summary>
+    /// Status under "Refresh now" after <see cref="UsageService.RefreshNowAsync"/>: "Refreshed at 14:03:22", "Refresh failed: HTTP 503",
+    /// "Refresh scheduled for 14:04:10" (held back by the 60 s floor or a 429 wait), else "Not refreshed: &lt;reason&gt;".
+    /// </summary>
+    public static string RefreshResult(PollResult r, DateTimeOffset? scheduledUtc, DateTimeOffset nowUtc, TimeZoneInfo tz)
+    {
+        string Time(DateTimeOffset t) => TimeZoneInfo.ConvertTime(t, tz).ToString("HH:mm:ss", Inv);
+        return r switch
+        {
+            { Requested: true, Status: SourceStatus.Ok } => "Refreshed at " + Time(nowUtc),
+            { Requested: true } => "Refresh failed: " + r.Note,
+            _ when scheduledUtc > nowUtc => "Refresh scheduled for " + Time(scheduledUtc.Value),
+            _ => "Not refreshed: " + r.Note,
+        };
+    }
+
     /// <summary>"Microphone: Microphone Array — listening", "Microphone: Microphone Array — &lt;problem&gt;", "Microphone: not started yet".</summary>
     public static string Mic(MicStatus mic) =>
         mic.Problem is { Length: > 0 } p ? "Microphone: " + (mic.DeviceName is { Length: > 0 } d ? $"{d} — {p}" : p)

@@ -18,7 +18,10 @@ public static class ConsoleCommands
 
     public static int Usage(TextWriter output)
     {
-        Write(output, "Usage: ClaudePetryk [--demo | --print-usage [--force] | --diagnostics]");
+        Write(output, """
+            Usage: ClaudePetryk [--demo | --print-usage [--force] | --diagnostics]
+            Developer checks: --dev-host-test [seconds] [--topmost] | --dev-render <folder> | --dev-ui [folder] [menu-test]
+            """);
         return 2;
     }
 

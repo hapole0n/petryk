@@ -1,19 +1,262 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Windows;
+using System.Windows.Threading;
 using ClaudePetryk.Infrastructure;
+using ClaudePetryk.Rendering;
+using ClaudePetryk.Taskbar;
+using ClaudePetryk.UI;
+using ClaudePetryk.Usage;
+using Placement = ClaudePetryk.Taskbar.Placement;
 
 namespace ClaudePetryk;
 
-/// <summary>WPF application for the UI modes (normal, --demo). Closing a window never ends it; only Shutdown() does.</summary>
+/// <summary>
+/// WPF application for the UI modes: the taskbar widget with its popup, tooltip and menu. Normal mode shows
+/// <see cref="UsageService"/> data; --demo shows <see cref="DemoDriver"/> data and never touches the network. Everything here
+/// runs on the UI thread; data events are marshalled to it. Closing a window never ends the app; only Shutdown() does.
+/// </summary>
 public partial class App : Application
 {
+    private static readonly MicStatus Mic = new(null, false, "not started (phase 4)", null);
+
+    private TaskbarHost _host = null!;
+    private WidgetRenderer _renderer = null!;
+    private HareAnimator _animator = null!;
+    private DetailsPopup _popup = null!;
+    private WidgetTooltip _tooltip = null!;
+    private WidgetMenu _menu = null!;
+    private DispatcherTimer _animation = null!, _hover = null!;
+    private UsageService? _usage;
+    private DemoDriver? _demo;
+    private UsageView? _view;
+    private WidgetTheme _theme;
+    private PlacementFit? _fit;
+    private bool _hasContent;
+    private string? _refreshStatus;
+    private SettingsWindow? _settings;
+    private MicTestWindow? _micTest;
+
     public AppMode Mode { get; init; }
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         Log.Info($"ClaudePetryk {ConsoleCommands.Version} started ({Mode})");
-        // Phase 2 creates the taskbar widget here; --demo will drive it with UsageSource.Demo data.
-        // Until then there is nothing to show, so exit instead of idling invisibly.
-        Shutdown(0);
+
+        var atlas = SpriteAtlas.LoadEmbedded();
+        _renderer = new WidgetRenderer(atlas);
+        _animator = new HareAnimator(atlas, TimeProvider.System, new Random());
+        _theme = ReadTheme();
+        _animation = new DispatcherTimer();
+        _animation.Tick += (_, _) => Animate();
+        _hover = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        _hover.Tick += (_, _) => ShowTooltip();
+
+        _popup = new DetailsPopup { RefreshStatusText = () => _refreshStatus ?? "" };
+        _popup.RefreshRequested += RefreshNow;
+        _tooltip = new WidgetTooltip();
+        _menu = new WidgetMenu();
+        _menu.RefreshNow += RefreshNow;
+        _menu.OpenSettings += ShowSettings;
+        _menu.MicrophoneTest += ShowMicTest;
+        _menu.OpenLogs += () => Shell.OpenFolder(AppPaths.LogsDir);
+        _menu.Restart += Restart;
+        _menu.Exit += () => Shutdown();
+
+        _host = new TaskbarHost(Dispatcher, new TaskbarHostOptions());
+        _host.LayoutChanged += _ => Render();
+        _host.ThemeChanged += () =>
+        {
+            _theme = ReadTheme();
+            Render();
+        };
+        _host.ShownChanged += shown =>
+        {
+            if (shown)
+                Animate();
+            else
+                _animation.Stop();
+        };
+        _host.HoverChanged += OnHover;
+        _host.Clicked += OnClick;
+        _host.RightClicked += OnRightClick;
+        _host.Resumed += () => _usage?.OnResumedFromSleep();
+        _host.TimeChanged += () => _usage?.OnTimeChanged();
+        _host.Start();
+
+        if (Mode == AppMode.Demo)
+        {
+            _demo = new DemoDriver(TimeProvider.System);
+            _demo.ViewChanged += view => Dispatcher.BeginInvoke(DispatcherPriority.Normal, () => OnView(view));
+            _demo.FingerChanged += on => Dispatcher.BeginInvoke(DispatcherPriority.Normal, () => SetFinger(on));
+            _demo.Start();
+        }
+        else
+        {
+            var usage = _usage = UsageService.Create(AppSettings.Load(AppPaths.SettingsFile));
+            // Always render Current: with two threads composing, the events can arrive in either order.
+            usage.ViewChanged += () => Dispatcher.BeginInvoke(DispatcherPriority.Normal, () => OnView(usage.Current));
+            usage.Start();
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _animation?.Stop();
+        _hover?.Stop();
+        _demo?.Dispose();
+        _usage?.Dispose();
+        _host?.Dispose();
+        Log.Info("ClaudePetryk stopped");
+        base.OnExit(e);
+    }
+
+    private static WidgetTheme ReadTheme() => ThemeReader.IsTaskbarLight() ? WidgetTheme.Light : WidgetTheme.Dark;
+
+    private void OnView(UsageView view)
+    {
+        _view = view;
+        _popup.Update(view, Mic);
+        Render();
+    }
+
+    /// <summary>New data, theme, layout or DPI: picks the widest mode that fits the gap, renders the content, shows a frame.</summary>
+    private void Render()
+    {
+        if (_view is not { } view || _host.Layout is not { } layout)
+            return; // no data yet, or no usable taskbar (the host keeps the widget hidden)
+        var height = layout.BandBottom - layout.BandTop;
+        var (full, compact) = _renderer.MeasureWidths(view, height, layout.Dpi);
+        var fit = Placement.Decide(layout.GapRect.Width, full, compact);
+        if (fit != _fit)
+            Log.Info($"Widget mode {fit}: gap {layout.GapRect.Width} px, full {full} px, compact {compact} px");
+        _fit = fit;
+        // Hidden: present the compact frame anyway; the host keeps it hidden until the gap is wide enough.
+        _renderer.SetContent(view, _theme, height, layout.Dpi, fit == PlacementFit.Full ? WidgetMode.Full : WidgetMode.Compact);
+        _hasContent = true;
+        _host.Present(_renderer.ComposeFrame(_animator.CurrentFrame));
+    }
+
+    /// <summary>Advances the hare and shows a changed frame; the timer runs only while the widget is shown.</summary>
+    private void Animate()
+    {
+        _animation.Stop();
+        var before = _animator.CurrentFrame;
+        var delay = _animator.Tick();
+        if (_hasContent && _animator.CurrentFrame != before)
+            _host.Present(_renderer.ComposeFrame(_animator.CurrentFrame));
+        if (_host.IsShown && delay is { } d)
+        {
+            _animation.Interval = d > TimeSpan.Zero ? d : TimeSpan.FromMilliseconds(1);
+            _animation.Start();
+        }
+    }
+
+    private void SetFinger(bool on)
+    {
+        _animator.SetFinger(on);
+        Animate();
+    }
+
+    private void OnHover(bool on)
+    {
+        _hover.Stop();
+        if (on && !_popup.IsOpen)
+            _hover.Start();
+        else
+            _tooltip.Hide();
+    }
+
+    private void ShowTooltip()
+    {
+        _hover.Stop();
+        if (_view is { } view && _host.WidgetScreenRect is { } r && !_popup.IsOpen && !_menu.IsOpen)
+            _tooltip.ShowAt(r, UsageFormatter.Tooltip(view));
+    }
+
+    private void OnClick()
+    {
+        OnHover(false);
+        if (_host.WidgetScreenRect is { } r)
+            _popup.Toggle(r);
+    }
+
+    private void OnRightClick()
+    {
+        OnHover(false);
+        _popup.Close();
+        if ((UiNative.CursorPos() ?? _host.WidgetScreenRect?.Location) is { } p)
+            _menu.Show(p); // returns when the menu has closed (and its command has run)
+    }
+
+    private async void RefreshNow()
+    {
+        if (_usage is not { } usage)
+        {
+            SetRefreshStatus("Demo mode: nothing to refresh");
+            return;
+        }
+        SetRefreshStatus("Refreshing…");
+        try
+        {
+            var result = await usage.RefreshNowAsync();
+            SetRefreshStatus(PopupText.RefreshResult(result, usage.OAuth.State.ManualRefreshAtUtc, DateTimeOffset.UtcNow, TimeZoneInfo.Local));
+        }
+        catch (Exception e)
+        {
+            Log.Error("Manual refresh failed", e);
+            SetRefreshStatus("Refresh failed: " + e.Message);
+        }
+    }
+
+    private void SetRefreshStatus(string text)
+    {
+        _refreshStatus = text;
+        if (_view is { } view)
+            _popup.Update(view, Mic); // re-renders at once when open
+    }
+
+    private void ShowSettings()
+    {
+        if (_settings is null)
+        {
+            var window = new SettingsWindow();
+            window.Saved += _ => Log.Info("Settings saved; the usage poll interval applies after a restart");
+            window.Closed += (_, _) => _settings = null;
+            (_settings = window).Show();
+        }
+        _settings.Activate();
+    }
+
+    private void ShowMicTest()
+    {
+        if (_micTest is null)
+        {
+            var window = new MicTestWindow();
+            window.Closed += (_, _) => _micTest = null;
+            (_micTest = window).Show();
+        }
+        _micTest.Activate();
+    }
+
+    /// <summary>Starts a new instance that waits for this one's mutex (<see cref="Program.RestartedFlag"/>), then exits.</summary>
+    private void Restart()
+    {
+        try
+        {
+            var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
+            if (Mode == AppMode.Demo)
+                start.ArgumentList.Add("--demo");
+            start.ArgumentList.Add(Program.RestartedFlag);
+            Process.Start(start)?.Dispose();
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+        {
+            Log.Error("Restart failed: could not start a new instance", e);
+            return;
+        }
+        Log.Info("Restarting");
+        Shutdown();
     }
 }

@@ -10,20 +10,27 @@ public static partial class Program
 {
     public const string MutexName = @"Local\ClaudePetryk.SingleInstance";
 
+    /// <summary>Appended by the menu's Restart: the new instance waits for the old one to release the mutex instead of exiting.</summary>
+    public const string RestartedFlag = "--restarted";
+
     [STAThread]
     public static int Main(string[] args)
     {
         Log.Init(AppPaths.LogsDir);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error("Unhandled exception", e.ExceptionObject as Exception);
-        if (args is ["--dev-ui", ..])
-            return UI.DevUi.Run(args[1..]); // developer screenshots of the popups (see UI/DevUi.cs)
 
-        if (args is ["--dev-render", var renderDir]) // developer tool: PNG sheets of every widget state
+        // Developer tools: popup screenshots (UI/DevUi.cs) and PNG sheets of every widget state (Rendering/DevRender.cs).
+        if (args is ["--dev-ui", ..])
+            return UI.DevUi.Run(args[1..]);
+        if (args is ["--dev-render", var renderDir])
         {
             AttachParentConsole();
             return Rendering.DevRender.Run(renderDir, Console.Out);
         }
 
+        var restarted = args is [.., RestartedFlag];
+        if (restarted)
+            args = args[..^1];
         var mode = ParseArgs(args);
         if (mode == AppMode.DevHostTest && DevHostTest.TryParseArgs(args, out var seconds, out var topmost))
         {
@@ -41,17 +48,12 @@ public static partial class Program
             };
         }
 
-        // Only the normal UI is single-instance; --demo may run next to it.
-        Mutex? mutex = null;
-        if (mode == AppMode.Normal)
+        // Normal and --demo share one mutex: two widgets would cover each other on the taskbar.
+        using var mutex = new Mutex(initiallyOwned: false, MutexName);
+        if (!TryAcquire(mutex, restarted ? TimeSpan.FromSeconds(30) : TimeSpan.Zero))
         {
-            mutex = new Mutex(initiallyOwned: true, MutexName, out var createdNew);
-            if (!createdNew)
-            {
-                Log.Info("Another instance is already running; exiting.");
-                mutex.Dispose();
-                return 0;
-            }
+            Log.Info("Another instance is already running; exiting.");
+            return 0;
         }
         try
         {
@@ -61,7 +63,19 @@ public static partial class Program
         }
         finally
         {
-            mutex?.Dispose();
+            mutex.ReleaseMutex();
+        }
+    }
+
+    private static bool TryAcquire(Mutex mutex, TimeSpan wait)
+    {
+        try
+        {
+            return mutex.WaitOne(wait);
+        }
+        catch (AbandonedMutexException)
+        {
+            return true; // the previous instance died holding it; it is ours now
         }
     }
 

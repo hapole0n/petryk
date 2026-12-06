@@ -96,7 +96,7 @@ public sealed unsafe class TaskbarHost : IDisposable
 
     /// <summary>
     /// Shows the frame centred in <see cref="TaskbarLayout.GapRect"/>, or hides the widget when it does not fit. Thread-safe and
-    /// non-blocking: the latest frame wins. The host keeps a reference to <c>frame.Pixels</c>; do not modify them afterwards.
+    /// non-blocking: the latest frame wins. The pixels are copied, so the caller may reuse its buffer at once.
     /// </summary>
     public void Present(WidgetFrame frame)
     {
@@ -104,6 +104,8 @@ public sealed unsafe class TaskbarHost : IDisposable
         if (frame.Width is <= 0 or > 4096 || frame.Height is <= 0 or > 1024 || frame.Pixels is null
             || frame.Pixels.Length < frame.Width * frame.Height * 4)
             throw new ArgumentException("Expected Width x Height premultiplied BGRA pixels (stride Width * 4).", nameof(frame));
+        // The renderer reuses a ring of buffers, while the surface thread paints later and repaints after re-creating its window.
+        frame = new WidgetFrame(frame.Width, frame.Height, frame.Pixels.AsSpan(0, frame.Width * frame.Height * 4).ToArray());
         Volatile.Write(ref _lastFrame, frame);
         Volatile.Read(ref _surface)?.SetFrame(frame);
     }
@@ -211,14 +213,13 @@ public sealed unsafe class TaskbarHost : IDisposable
             return; // from an abandoned surface
         switch (note)
         {
-            case SurfaceWindow.Note.Pressed:
-                KeepForeground(surface.ForegroundBeforePress);
-                break;
-            case SurfaceWindow.Note.Clicked:
-                Raise(() => Clicked?.Invoke());
-                break;
-            case SurfaceWindow.Note.RightClicked:
-                Raise(() => RightClicked?.Invoke());
+            case SurfaceWindow.Note.Clicked or SurfaceWindow.Note.RightClicked:
+                var (right, before) = (note == SurfaceWindow.Note.RightClicked, surface.ForegroundBeforePress);
+                Raise(() =>
+                {
+                    (right ? RightClicked : Clicked)?.Invoke();
+                    KeepForeground(before); // after the handler: a popup or menu it opened keeps the foreground
+                });
                 break;
             case SurfaceWindow.Note.HoverOn or SurfaceWindow.Note.HoverOff:
                 var hover = note == SurfaceWindow.Note.HoverOn;
@@ -257,17 +258,27 @@ public sealed unsafe class TaskbarHost : IDisposable
     /// <summary>
     /// A press on a child of Shell_TrayWnd makes the taskbar's input queue the foreground queue (only a top-level
     /// WS_EX_NOACTIVATE window avoids that; MA_NOACTIVATE just leaves it without an active window), so the app the user was
-    /// typing in loses the keyboard. Give the foreground back; allowed because this process received the last input.
+    /// typing in loses the keyboard. Runs after the click handlers: when none of our visible windows (popup, settings) took
+    /// the foreground, give it back; allowed because this process received the last input. Not at the press: that
+    /// cross-process switch completes later and could deactivate (and so close) the popup the click opens.
     /// </summary>
     private void KeepForeground(nint previous)
     {
         var now = GetForegroundWindow();
-        if (previous == 0 || now == previous || (now != 0 && now != Layout?.TrayHwnd) || !IsWindow(previous))
-            return; // unchanged, or someone else (our own popup) took it
+        if (previous == 0 || now == previous || !IsWindow(previous))
+            return;
+        if (now != 0 && now != Layout?.TrayHwnd && !IsHiddenOwnWindow(now))
+            return; // a window of ours took it on purpose (or the user moved on); a hidden one is the menu's owner after Esc
         if ((GetWindowLongPtr(previous, GWL_EXSTYLE) & (WS_EX_TOPMOST | WS_EX_TOOLWINDOW)) != 0)
             return; // shell flyouts and our popups are top-most tool windows that close on a taskbar click, as they should
         if (!SetForegroundWindow(previous) && _foregroundFailures++ < 3)
             Log.Warn($"Could not give the foreground back to 0x{previous:X} after a click on the widget");
+    }
+
+    private static bool IsHiddenOwnWindow(nint hwnd)
+    {
+        GetWindowThreadProcessId(hwnd, out var process);
+        return process == (uint)Environment.ProcessId && !IsWindowVisible(hwnd);
     }
 
     private void SwitchToTopMost(string reason)

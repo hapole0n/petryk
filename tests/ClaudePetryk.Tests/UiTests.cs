@@ -123,9 +123,21 @@ public class PopupTextTests
         Assert.Equal("Last “Petryk”: Wed 23:59:59", PopupText.LastTrigger(T("2026-12-09T22:59:59Z"), Now, Warsaw));
         Assert.Equal("Last “Petryk”: 14:03:22", PopupText.Build(Compose(null), new(null, true, null, T("2026-12-10T13:03:22Z")), Now, null).LastTriggerText);
     });
+
+    [Fact]
+    public void Refresh_result_says_done_failed_scheduled_or_why_not()
+    {
+        string Text(bool requested, SourceStatus status, string note, DateTimeOffset? scheduled = null) =>
+            PopupText.RefreshResult(new PollResult(requested, status, null, note), scheduled, Now, Warsaw);
+        Assert.Equal("Refreshed at 15:00:00", Text(true, SourceStatus.Ok, "HTTP 200, usage received"));
+        Assert.Equal("Refresh failed: HTTP 503", Text(true, SourceStatus.Error, "HTTP 503"));
+        Assert.Equal("Refresh scheduled for 15:00:42", Text(false, SourceStatus.Ok, "the 60 s floor", Now.AddSeconds(42)));
+        Assert.Equal("Not refreshed: the access token has expired", Text(false, SourceStatus.TokenExpired, "the access token has expired"));
+        Assert.Equal("Not refreshed: x", Text(false, SourceStatus.Ok, "x", Now.AddSeconds(-1))); // a past schedule is not news
+    }
 }
 
-public class PlacementTests
+public class PopupPlacementTests
 {
     private static readonly Rectangle Work = new(0, 0, 1920, 1020); // 1920x1080 with a 60 px taskbar at the bottom
 

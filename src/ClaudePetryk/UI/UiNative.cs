@@ -64,11 +64,20 @@ internal static partial class UiNative
 
     public static int Scale(int dips, int dpi) => (int)Math.Round(dips * dpi / 96.0);
 
+    /// <summary>The mouse position in physical px, or null when Windows cannot tell (secure desktop).</summary>
+    public static System.Drawing.Point? CursorPos() => GetCursorPos(out var p) ? new(p.X, p.Y) : null;
+
     [StructLayout(LayoutKind.Sequential)]
     public struct Rect
     {
         public int Left, Top, Right, Bottom;
         public readonly Rectangle ToRectangle() => Rectangle.FromLTRB(Left, Top, Right, Bottom);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PointL
+    {
+        public int X, Y;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -101,6 +110,10 @@ internal static partial class UiNative
 
     [LibraryImport("user32.dll")]
     private static partial nint MonitorFromRect(ref Rect rect, uint flags);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetCursorPos(out PointL point);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

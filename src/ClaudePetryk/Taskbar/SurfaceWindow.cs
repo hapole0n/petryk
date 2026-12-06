@@ -27,7 +27,7 @@ internal sealed unsafe class SurfaceWindow : IDisposable
     public const string ClassName = "ClaudePetryk.TaskbarSurface";
     public const uint WM_SURFACE_NOTE = WM_APP + 0x51;
 
-    public enum Note { Clicked = 1, RightClicked, HoverOn, HoverOff, Placed, Created, CreateFailed, Raised, Error, Pressed }
+    public enum Note { Clicked = 1, RightClicked, HoverOn, HoverOff, Placed, Created, CreateFailed, Raised, Error }
 
     private const uint MsgUpdate = WM_APP + 1, MsgReconcile = WM_APP + 2, MsgRaise = WM_APP + 3, MsgStop = WM_APP + 4;
 
@@ -428,7 +428,7 @@ internal sealed unsafe class SurfaceWindow : IDisposable
                 // A press released outside the widget sends no button-up here: forget it once the button is seen up.
                 _leftDown &= (wParam & MK_LBUTTON) != 0;
                 _rightDown &= (wParam & MK_RBUTTON) != 0;
-                // A press hands the foreground to the taskbar's queue before we see it: remember who had it (see Pressed).
+                // A press hands the foreground to the taskbar's queue before we see it: remember who had it (TaskbarHost.KeepForeground).
                 if (!_leftDown && !_rightDown && GetForegroundWindow() is var foreground and not 0)
                     Volatile.Write(ref _foregroundBeforePress, foreground);
                 if (!_tracking)
@@ -443,7 +443,6 @@ internal sealed unsafe class SurfaceWindow : IDisposable
                 return 0;
             case WM_LBUTTONDOWN:
                 _leftDown = true;
-                Post(Note.Pressed);
                 return 0;
             case WM_LBUTTONUP:
                 if (_leftDown)
@@ -452,7 +451,6 @@ internal sealed unsafe class SurfaceWindow : IDisposable
                 return 0;
             case WM_RBUTTONDOWN:
                 _rightDown = true;
-                Post(Note.Pressed);
                 return 0;
             case WM_RBUTTONUP: // returning without DefWindowProc also means no WM_CONTEXTMENU
                 if (_rightDown)
