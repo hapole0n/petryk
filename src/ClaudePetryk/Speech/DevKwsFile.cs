@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -75,7 +74,7 @@ internal static partial class DevKwsFile
         var clock = new StreamClock();
         using var pipeline = new SpeechPipeline(models, level, clock, startThread: realtime);
         var load = (Wall: wall.Elapsed.TotalSeconds, Cpu: Cpu() - cpu0);
-        var wsAfterLoad = PrivateWorkingSetMb();
+        var wsAfterLoad = ProcessMemory.PrivateWorkingSetMb();
         var wsMax = wsAfterLoad;
         var vosk = Path.GetFileName(models.VoskModelDir);
         var run = new FileRun(pipeline, clock, finger, vosk, SpeechPipeline.ThresholdFor(level));
@@ -88,7 +87,7 @@ internal static partial class DevKwsFile
             // Memory every 60 s of audio: a Vosk recognizer grows while it decodes, so the end of a file says little.
             void Trace(long samples)
             {
-                var mb = PrivateWorkingSetMb();
+                var mb = ProcessMemory.PrivateWorkingSetMb();
                 wsMax = Math.Max(wsMax, mb);
                 output.WriteLine(json ? JsonSerializer.Serialize(new { type = "mem", file, t = samples / Rate, privateWsMb = R(mb) }, Json)
                     : FormattableString.Invariant($"  {samples / Rate} s: private working set {mb:0.0} MB"));
@@ -114,7 +113,7 @@ internal static partial class DevKwsFile
             audio += dur;
             run.End(dur);
             run.Print(output, file, dur, json);
-            wsMax = Math.Max(wsMax, PrivateWorkingSetMb());
+            wsMax = Math.Max(wsMax, ProcessMemory.PrivateWorkingSetMb());
         }
 
         var proc = (Wall: wall.Elapsed.TotalSeconds - load.Wall, Cpu: Cpu() - cpu0 - load.Cpu);
@@ -125,7 +124,7 @@ internal static partial class DevKwsFile
             ["vosk"] = vosk, ["realtime"] = realtime, ["audioS"] = R(audio), ["loadWallS"] = R(load.Wall), ["loadCpuS"] = R(load.Cpu),
             ["procWallS"] = R(proc.Wall), ["procCpuS"] = R(proc.Cpu), ["cpuMsPerAudioS"] = R(proc.Cpu * 1000 / audio),
             ["cpuPctMachine"] = R(proc.Cpu / audio / Environment.ProcessorCount * 100), ["rtf"] = R(proc.Wall / audio),
-            ["privateWsAfterLoadMb"] = R(wsAfterLoad), ["privateWsMaxMb"] = R(wsMax), ["privateWsEndMb"] = R(PrivateWorkingSetMb()),
+            ["privateWsAfterLoadMb"] = R(wsAfterLoad), ["privateWsMaxMb"] = R(wsMax), ["privateWsEndMb"] = R(ProcessMemory.PrivateWorkingSetMb()),
             ["peakWorkingSetMb"] = R(p.PeakWorkingSet64 / 1048576.0), ["peakPrivateMb"] = R(p.PeakPagedMemorySize64 / 1048576.0),
             // Bytes allocated while processing (direct: this thread inside ProcessDirect; realtime: the pipeline thread),
             // event handlers included; 0-ish means no per-block allocations.
@@ -154,7 +153,7 @@ internal static partial class DevKwsFile
             pipeline.Push(block.AsSpan(0, n));
             pushed += n;
             if (++blocks % 50 == 0)
-                wsMax = Math.Max(wsMax, PrivateWorkingSetMb());
+                wsMax = Math.Max(wsMax, ProcessMemory.PrivateWorkingSetMb());
             if (blocks % 3000 == 0)
                 trace(pushed);
         }
@@ -281,24 +280,4 @@ internal static partial class DevKwsFile
 
     private static double R(double v) => Math.Round(v, 3);
     private static double Cpu() => Process.GetCurrentProcess().TotalProcessorTime.TotalSeconds;
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MemoryCounters // PROCESS_MEMORY_COUNTERS_EX2
-    {
-        public uint Cb, PageFaultCount;
-        public nuint PeakWorkingSetSize, WorkingSetSize, QuotaPeakPagedPoolUsage, QuotaPagedPoolUsage, QuotaPeakNonPagedPoolUsage,
-            QuotaNonPagedPoolUsage, PagefileUsage, PeakPagefileUsage, PrivateUsage, PrivateWorkingSetSize;
-        public ulong SharedCommitUsage;
-    }
-
-    [LibraryImport("psapi.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetProcessMemoryInfo(nint process, ref MemoryCounters counters, uint cb);
-
-    /// <summary>Task Manager's "Memory" column for this process.</summary>
-    private static double PrivateWorkingSetMb()
-    {
-        var c = new MemoryCounters { Cb = (uint)Marshal.SizeOf<MemoryCounters>() };
-        return GetProcessMemoryInfo(-1, ref c, c.Cb) ? c.PrivateWorkingSetSize / 1048576.0 : 0;
-    }
 }

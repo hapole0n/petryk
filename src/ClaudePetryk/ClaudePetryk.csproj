@@ -11,6 +11,9 @@
     <StartupObject>ClaudePetryk.Program</StartupObject>
     <!-- LibraryImport generates unsafe marshalling code. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Single-file publish (docs/ARCHITECTURE.md): the native DLLs go inside the exe too and are extracted to %TEMP%\.net.
+         No EnableCompressionInSingleFile: it costs 10 to 70 MB more private working set (measured 2026-12-06). -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
   <ItemGroup>

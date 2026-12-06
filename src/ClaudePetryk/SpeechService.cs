@@ -194,6 +194,7 @@ public sealed class SpeechService : ICalibrationSource, IDisposable
             pipeline.SpeechChanged += OnSpeech;
             pipeline.Telemetry += OnTelemetry;
             Volatile.Write(ref _pipeline, pipeline);
+            ProcessMemory.Trim(); // what loading left behind would hold the whole app near the 300 MB budget
             if (Interlocked.Exchange(ref _problem, null) is not null)
                 RaiseMic();
             return true;
@@ -295,7 +296,7 @@ public sealed class SpeechService : ICalibrationSource, IDisposable
             Log.Info(FormattableString.Invariant(
                 $"Heartbeat: {mic.DeviceName ?? "no device"}, {(mic.Listening ? "listening" : mic.Problem.ToString())}, audio {samples / (double)MicrophoneCapture.SampleRate:0.0} s, ")
                 + FormattableString.Invariant(
-                $"level {Dbfs(samples > 0 ? Math.Sqrt(sum / samples) : 0):0.0} dBFS, peak {Dbfs(peak):0.0} dBFS, speech {speech.TotalSeconds:0.0} s, events {events}, ring drops {dropped * 1000 / MicrophoneCapture.SampleRate} ms"));
+                $"level {Dbfs(samples > 0 ? Math.Sqrt(sum / samples) : 0):0.0} dBFS, peak {Dbfs(peak):0.0} dBFS, speech {speech.TotalSeconds:0.0} s, events {events}, ring drops {dropped * 1000 / MicrophoneCapture.SampleRate} ms, private WS {ProcessMemory.PrivateWorkingSetMb():0} MB"));
             if (mic.Listening && samples == 0)
             {
                 Log.Warn("No audio for a minute while listening: reopening the audio source");
