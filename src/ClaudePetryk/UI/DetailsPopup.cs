@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using ClaudePetryk.Audio;
 using ClaudePetryk.Infrastructure;
 using ClaudePetryk.Usage;
 using Rectangle = System.Drawing.Rectangle;
@@ -23,7 +24,8 @@ public sealed class DetailsPopup
     private readonly DetailsPopupWindow _window = new();
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(1) };
     private UsageView? _view;
-    private MicStatus _mic = new(null, false, null, null);
+    private MicState _mic = new(null, false, MicProblem.None, null);
+    private DateTimeOffset? _lastTriggerUtc;
     private Rectangle _anchor;
     private long _swallowUntilMs;
     private nint _restoreTo;
@@ -71,10 +73,10 @@ public sealed class DetailsPopup
 
     internal nint Handle => new WindowInteropHelper(_window).Handle;
 
-    /// <summary>Latest data; re-renders at once when open.</summary>
-    public void Update(UsageView view, MicStatus mic)
+    /// <summary>Latest data, microphone state and last “Petryk” (null = never); re-renders at once when open.</summary>
+    public void Update(UsageView view, MicState mic, DateTimeOffset? lastTriggerUtc)
     {
-        (_view, _mic) = (view, mic);
+        (_view, _mic, _lastTriggerUtc) = (view, mic, lastTriggerUtc);
         if (IsOpen)
             Render();
     }
@@ -142,7 +144,7 @@ public sealed class DetailsPopup
 
     private void Render() => _window.DataContext = PopupText.Build(
         _view ?? UsageAggregator.Compose(null, null, SourceStatus.NoData, SourceStatus.NoData, DateTimeOffset.UtcNow, TimeZoneInfo.Local),
-        _mic, DateTimeOffset.UtcNow, RefreshStatusText?.Invoke());
+        _mic, _lastTriggerUtc, DateTimeOffset.UtcNow, RefreshStatusText?.Invoke());
 
     // Ticks 20 ms after each wall-clock second, so the seconds of a countdown never skip or repeat.
     private void AlignTick() => _tick.Interval = TimeSpan.FromMilliseconds(1020 - DateTime.UtcNow.Millisecond);

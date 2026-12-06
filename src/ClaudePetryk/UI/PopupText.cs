@@ -1,10 +1,11 @@
 using System.Globalization;
 using System.Windows;
+using ClaudePetryk.Audio;
 using ClaudePetryk.Usage;
 
 namespace ClaudePetryk.UI;
 
-/// <summary>Microphone state for the details popup. Problem wins over Listening (e.g. "access is blocked in Windows privacy settings").</summary>
+/// <summary>The phase 2 microphone placeholder; the popup now takes <see cref="MicState"/>. Kept by the phase 4b contract.</summary>
 public sealed record MicStatus(string? DeviceName, bool Listening, string? Problem, DateTimeOffset? LastTriggerUtc);
 
 /// <summary>One limit window in the popup. Percent is "42%" or "≈100%"; Countdown is "" when the reset time is unknown.</summary>
@@ -14,9 +15,9 @@ public sealed record PopupRow(string Heading, string Percent, int LeftPct, Sever
     public GridLength Rest => new(100 - LeftPct, GridUnitType.Star);
 }
 
-/// <summary>Everything the popup shows at one moment. Null texts are hidden.</summary>
+/// <summary>Everything the popup shows at one moment. Null texts are hidden. <paramref name="MicWarning"/>: the microphone needs attention.</summary>
 public sealed record PopupModel(IReadOnlyList<PopupRow> Rows, string? NoWindowsText, string SourceText, string? StaleText,
-    string? RefreshStatus, string MicText, string LastTriggerText);
+    string? RefreshStatus, string MicText, string LastTriggerText, bool MicWarning);
 
 /// <summary>Popup strings. Like <see cref="UsageFormatter"/>: English day names and a 24-hour clock in any culture.</summary>
 public static class PopupText
@@ -24,7 +25,7 @@ public static class PopupText
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     /// <summary>The popup at <paramref name="nowUtc"/>: countdowns and "updated N min ago (14:03)" run on the live clock, not the view's.</summary>
-    public static PopupModel Build(UsageView v, MicStatus mic, DateTimeOffset nowUtc, string? refreshStatus)
+    public static PopupModel Build(UsageView v, MicState mic, DateTimeOffset? lastTriggerUtc, DateTimeOffset nowUtc, string? refreshStatus)
     {
         var rows = new[] { v.FiveHour, v.SevenDay }.OfType<WindowView>().Concat(v.Extra)
             .Select(w => new PopupRow(Heading(w), UsageFormatter.Percent(w), w.LeftPct, w.Severity, Reset(w, v, nowUtc),
@@ -38,8 +39,9 @@ public static class PopupText
                 : "No usage data yet",
             v.IsStale ? "Stale: " + v.StaleDetail : null,
             string.IsNullOrWhiteSpace(refreshStatus) ? null : refreshStatus,
-            Mic(mic),
-            LastTrigger(mic.LastTriggerUtc, nowUtc, v.TimeZone));
+            MicStatusText.Mic(mic),
+            LastTrigger(lastTriggerUtc, nowUtc, v.TimeZone),
+            MicStatusText.TooltipHint(mic) is not null);
     }
 
     /// <summary>"5-hour window", "7-day window", "7-day · Opus" (per-model weekly limits), else the label ("Extra usage").</summary>
@@ -96,12 +98,6 @@ public static class PopupText
             _ => "Not refreshed: " + r.Note,
         };
     }
-
-    /// <summary>"Microphone: Microphone Array — listening", "Microphone: Microphone Array — &lt;problem&gt;", "Microphone: not started yet".</summary>
-    public static string Mic(MicStatus mic) =>
-        mic.Problem is { Length: > 0 } p ? "Microphone: " + (mic.DeviceName is { Length: > 0 } d ? $"{d} — {p}" : p)
-        : mic.Listening ? $"Microphone: {mic.DeviceName ?? "built-in"} — listening"
-        : "Microphone: not started yet";
 
     /// <summary>"Last “Petryk”: 14:03:22" today, "Last “Petryk”: Thu 14:03:22" on an earlier day, or "never".</summary>
     public static string LastTrigger(DateTimeOffset? lastUtc, DateTimeOffset nowUtc, TimeZoneInfo tz)

@@ -1,3 +1,4 @@
+using ClaudePetryk.Audio;
 using ClaudePetryk.Infrastructure;
 using ClaudePetryk.UI;
 using ClaudePetryk.Usage;
@@ -12,7 +13,7 @@ public class PopupTextTests
 {
     // Thu 10 Dec 2026, 15:00 in Warsaw.
     private static readonly DateTimeOffset Now = T("2026-12-10T14:00:00Z");
-    private static readonly MicStatus NoMic = new(null, false, null, null);
+    private static readonly MicState NoMic = new(null, false, MicProblem.None, null);
 
     private static UsageView Compose(UsageSnapshot? s, SourceStatus statusB = SourceStatus.Ok) =>
         UsageAggregator.Compose(s, null, SourceStatus.Ok, statusB, Now, Warsaw);
@@ -37,7 +38,7 @@ public class PopupTextTests
     public void Normal_view_has_a_row_per_window_with_exact_reset_and_live_countdown()
     {
         var view = Compose(Snap(Now.AddMinutes(-2), new(58, T("2026-12-10T16:13:00Z")), new(31, T("2026-12-13T08:00:00Z"))));
-        var m = PopupText.Build(view, NoMic, Now.AddSeconds(30), "Next refresh possible at 15:02:30");
+        var m = PopupText.Build(view, NoMic, null, Now.AddSeconds(30), "Next refresh possible at 15:02:30");
 
         Assert.Equal(
             new[]
@@ -58,7 +59,7 @@ public class PopupTextTests
     public void Stale_view_says_why_and_severity_follows_the_percent()
     {
         var view = Compose(Snap(Now.AddMinutes(-42), new(96, Now.AddHours(1)), new(82, Now.AddDays(2))), SourceStatus.NoNetwork);
-        var m = PopupText.Build(view, NoMic, Now, refreshStatus: "  ");
+        var m = PopupText.Build(view, NoMic, null, Now, refreshStatus: "  ");
 
         Assert.Equal("Stale: No network connection to api.anthropic.com.", m.StaleText);
         Assert.Equal("Claude Code status line · updated 42 min ago (14:18)", m.SourceText);
@@ -70,7 +71,7 @@ public class PopupTextTests
     public void Assumed_resets_are_marked_with_approx()
     {
         var view = Compose(Snap(Now.AddMinutes(-4), new(97, Now.AddMinutes(-3)), new(88, T("2026-12-10T13:58:00Z"))));
-        var m = PopupText.Build(view, NoMic, Now, null);
+        var m = PopupText.Build(view, NoMic, null, Now, null);
 
         Assert.Equal(new PopupRow("5-hour window", "≈100%", 100, Severity.Normal, "Assumed reset · next reset time unknown", ""), m.Rows[0]);
         Assert.Equal(new PopupRow("7-day window", "≈100%", 100, Severity.Normal, "Assumed reset · next ≈Thu 17 Dec 14:58", "≈ in 6 d 23 h 58 min"),
@@ -83,7 +84,7 @@ public class PopupTextTests
         var older = Snap(Now.AddHours(-9), null, null, new NamedUsageWindow("extra_usage", "Extra usage", new(10, null)));
         var newer = Snap(Now.AddMinutes(-1), new(50, Now.AddHours(2)), null, new NamedUsageWindow("model:Fable", "Fable", new(12, Now.AddDays(3))));
         var view = UsageAggregator.Compose(newer, older with { Source = UsageSource.OAuth }, SourceStatus.Ok, SourceStatus.Ok, Now, Warsaw);
-        var m = PopupText.Build(view, NoMic, Now, null);
+        var m = PopupText.Build(view, NoMic, null, Now, null);
 
         Assert.Equal(["5-hour window", "7-day · Fable", "Extra usage"], m.Rows.Select(r => r.Heading));
         Assert.Equal("Reset time unknown · as of 9 h 0 min ago", m.Rows[2].Reset);
@@ -94,25 +95,26 @@ public class PopupTextTests
     public void No_data_yet()
     {
         var view = UsageAggregator.Compose(null, null, SourceStatus.ClaudeCodeNotSeen, SourceStatus.NoData, Now, Warsaw);
-        var m = PopupText.Build(view, NoMic, Now, null);
+        var m = PopupText.Build(view, NoMic, null, Now, null);
 
         Assert.Empty(m.Rows);
         Assert.Null(m.NoWindowsText);
         Assert.Equal("No usage data yet", m.SourceText);
         Assert.Equal("Stale: Claude Code has not run recently (no status line data).", m.StaleText);
 
-        var empty = PopupText.Build(Compose(Snap(Now, null, null)), NoMic, Now, null);
+        var empty = PopupText.Build(Compose(Snap(Now, null, null)), NoMic, null, Now, null);
         Assert.Equal("No usage windows reported.", empty.NoWindowsText);
     }
 
     [Fact]
-    public void Microphone_lines()
+    public void Microphone_line_comes_from_MicStatusText_and_problems_are_flagged()
     {
-        Assert.Equal("Microphone: Microphone Array — listening", PopupText.Mic(new("Microphone Array", true, null, null)));
-        Assert.Equal("Microphone: built-in — listening", PopupText.Mic(new(null, true, null, null)));
-        Assert.Equal("Microphone: Microphone Array — access is blocked", PopupText.Mic(new("Microphone Array", true, "access is blocked", null)));
-        Assert.Equal("Microphone: no microphone found", PopupText.Mic(new(null, false, "no microphone found", null)));
-        Assert.Equal("Microphone: not started yet", PopupText.Mic(NoMic));
+        var listening = new MicState("Microphone Array", true, MicProblem.None, null);
+        var m = PopupText.Build(Compose(null), listening, null, Now, null);
+        Assert.Equal(MicStatusText.Mic(listening), m.MicText);
+        Assert.False(m.MicWarning);
+        Assert.False(PopupText.Build(Compose(null), listening with { Problem = MicProblem.PausedDisplayOff }, null, Now, null).MicWarning);
+        Assert.True(PopupText.Build(Compose(null), listening with { Problem = MicProblem.AccessDenied }, null, Now, null).MicWarning);
     }
 
     [Fact]
@@ -121,7 +123,7 @@ public class PopupTextTests
         Assert.Equal("Last “Petryk”: never", PopupText.LastTrigger(null, Now, Warsaw));
         Assert.Equal("Last “Petryk”: 14:03:22", PopupText.LastTrigger(T("2026-12-10T13:03:22Z"), Now, Warsaw));
         Assert.Equal("Last “Petryk”: Wed 23:59:59", PopupText.LastTrigger(T("2026-12-09T22:59:59Z"), Now, Warsaw));
-        Assert.Equal("Last “Petryk”: 14:03:22", PopupText.Build(Compose(null), new(null, true, null, T("2026-12-10T13:03:22Z")), Now, null).LastTriggerText);
+        Assert.Equal("Last “Petryk”: 14:03:22", PopupText.Build(Compose(null), NoMic, T("2026-12-10T13:03:22Z"), Now, null).LastTriggerText);
     });
 
     [Fact]
@@ -232,15 +234,23 @@ public class DemoDriverTests
 
 public class SettingsFormTests
 {
+    private static readonly CaptureDevice BuiltIn = new("{0.0.1}.{array}", "{0.0.1}.{001.{ARRAY}}", "Microphone Array (Realtek(R) Audio)", 115, false);
+    private static readonly CaptureDevice Iriun = new("{0.0.1}.{iriun}", "{0.0.1}.{001.{IRIUN}}", "Microphone (Iriun Webcam)", -30, true);
+    private static readonly CaptureDevice Headset = new("{0.0.1}.{headset}", null, "Headset (AirPods Max)", -75, false);
+    private static readonly CaptureDevice[] Devices = [BuiltIn, Iriun, Headset];
+
     [Fact]
     public void Round_trip_through_settings_json_keeps_the_other_keys()
     {
         using var dir = new TempDir();
         var path = dir.File("settings.json");
-        new AppSettings { KwsSensitivity = 3, StatuslineFreshSeconds = 240, MicrophoneDeviceId = "{0.0.1}.{abc}" }.Save(path);
+        new AppSettings { KwsSensitivity = 7, StatuslineFreshSeconds = 240, MicrophoneDeviceId = Iriun.StableId }.Save(path);
 
-        var form = SettingsForm.From(AppSettings.Load(path));
-        Assert.Equal(3, form.KwsSensitivity);
+        var form = SettingsForm.From(AppSettings.Load(path), Devices);
+        Assert.Equal(7, form.KwsSensitivity);
+        Assert.Equal(Iriun.StableId, form.Microphone!.Value);
+        form.KwsSensitivity = 3;
+        form.SpeechModel = form.SpeechModels[1];
         form.FingerHoldSeconds = 4.5;
         form.FingerMaxSeconds = 90;
         form.FingerCooldownSeconds = 2;
@@ -251,9 +261,11 @@ public class SettingsFormTests
         settings.Save(path);
 
         var back = AppSettings.Load(path);
-        Assert.Equal((3, 4.5, 90.0, 2.0, 300, true),
-            (back.KwsSensitivity, back.FingerHoldSeconds, back.FingerMaxSeconds, back.FingerCooldownSeconds, back.UsagePollSeconds, back.DebugSaveLastTrigger));
-        Assert.Equal((240, "{0.0.1}.{abc}"), (back.StatuslineFreshSeconds, back.MicrophoneDeviceId));
+        Assert.Equal(3, back.KwsSensitivity);
+        Assert.Equal(SettingsForm.RussianModel, back.VoskModel);
+        Assert.Equal((4.5, 90.0, 2.0, 300, true),
+            (back.FingerHoldSeconds, back.FingerMaxSeconds, back.FingerCooldownSeconds, back.UsagePollSeconds, back.DebugSaveLastTrigger));
+        Assert.Equal((240, Iriun.StableId), (back.StatuslineFreshSeconds, back.MicrophoneDeviceId));
     }
 
     [Fact]
@@ -266,7 +278,9 @@ public class SettingsFormTests
             UsagePollSeconds = 10,
         }.ApplyTo(settings);
 
-        Assert.Equal((10, 3.0, 600.0, 0.0, 60),
-            (settings.KwsSensitivity, settings.FingerHoldSeconds, settings.FingerMaxSeconds, settings.FingerCooldownSeconds, settings.UsagePollSeconds));
+        Assert.Equal(10, settings.KwsSensitivity);
+        Assert.Equal((3.0, 600.0, 0.0, 60), (settings.FingerHoldSeconds, settings.FingerMaxSeconds, settings.FingerCooldownSeconds, settings.UsagePollSeconds));
+        new SettingsForm { KwsSensitivity = -2 }.ApplyTo(settings);
+        Assert.Equal(1, settings.KwsSensitivity);
     }
 }

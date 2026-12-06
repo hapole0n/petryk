@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
+using ClaudePetryk.Audio;
 using ClaudePetryk.Infrastructure;
 using ClaudePetryk.Rendering;
 using ClaudePetryk.Taskbar;
@@ -18,7 +19,7 @@ namespace ClaudePetryk;
 /// </summary>
 public partial class App : Application
 {
-    private static readonly MicStatus Mic = new(null, false, "not started (phase 4)", null);
+    private static readonly MicState Mic = new(null, false, MicProblem.Error, "not wired in yet (phase 4b)");
 
     private TaskbarHost _host = null!;
     private WidgetRenderer _renderer = null!;
@@ -38,6 +39,7 @@ public partial class App : Application
     private int _uiErrors;
     private SettingsWindow? _settings;
     private MicTestWindow? _micTest;
+    private ICalibrationSource? _calibration;
 
     public AppMode Mode { get; init; }
 
@@ -138,7 +140,7 @@ public partial class App : Application
         _view = view;
         if (view.UpdatedAtUtc > _refreshStatusAt)
             _refreshStatus = null; // data newer than the last "Refresh now" result: that result is old news
-        _popup.Update(view, Mic);
+        _popup.Update(view, Mic, null);
         if (_tooltip.IsVisible)
             ShowTooltip(); // updates the text in place
         Render();
@@ -237,7 +239,7 @@ public partial class App : Application
     {
         (_refreshStatus, _refreshStatusAt) = (text, DateTimeOffset.UtcNow);
         if (_view is { } view)
-            _popup.Update(view, Mic); // re-renders at once when open
+            _popup.Update(view, Mic, null); // re-renders at once when open
     }
 
     private void ShowSettings()
@@ -256,7 +258,8 @@ public partial class App : Application
     {
         if (_micTest is null)
         {
-            var window = new MicTestWindow();
+            // shortcut: fake data until the microphone pipeline is wired in; the integration passes the real source.
+            var window = new MicTestWindow(_calibration ??= new DemoCalibrationSource(new MicState("Demo microphone (fake data)", true, MicProblem.None, null)));
             window.Closed += (_, _) => _micTest = null;
             (_micTest = window).Show();
         }

@@ -1,14 +1,14 @@
 <Window x:Class="ClaudePetryk.UI.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ClaudePetryk settings" Width="500" SizeToContent="Height" ResizeMode="NoResize"
+        Title="ClaudePetryk settings" Width="580" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True" FontSize="14">
     <!-- Controls keep the Fluent theme's implicit styles (ThemeMode is set in code), so only TextBlocks are styled here. -->
     <Window.Resources>
         <Style x:Key="Section" TargetType="TextBlock">
             <Setter Property="FontSize" Value="16" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,18,0,8" />
+            <Setter Property="Margin" Value="0,16,0,6" />
         </Style>
         <Style x:Key="Field" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -20,14 +20,18 @@
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
             <Setter Property="Margin" Value="0,4,0,0" />
         </Style>
+        <!-- Long device names end in "…" instead of being cut off. -->
+        <DataTemplate x:Key="Choice">
+            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
     </Window.Resources>
 
     <StackPanel Margin="24,2,24,20">
         <TextBlock Text="Microphone" Style="{StaticResource Section}" />
-        <ComboBox IsEnabled="False" SelectedIndex="0" AutomationProperties.Name="Microphone device">
-            <ComboBoxItem Content="Built-in microphone (automatic)" />
-        </ComboBox>
-        <TextBlock Style="{StaticResource Caption}" Text="Choosing another device arrives with the microphone feature." />
+        <ComboBox x:Name="MicrophoneBox" ItemsSource="{Binding Microphones}" SelectedItem="{Binding Microphone}"
+                  ItemTemplate="{StaticResource Choice}" HorizontalAlignment="Stretch" AutomationProperties.Name="Microphone device" />
+        <TextBlock Style="{StaticResource Caption}"
+                   Text="Automatic uses the laptop's built-in microphone, never the Windows default device. Applies when listening restarts." />
 
         <Grid Margin="0,14,0,0">
             <Grid.ColumnDefinitions>
@@ -42,7 +46,18 @@
             <TextBlock Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right"
                        Text="{Binding Value, ElementName=Sensitivity, StringFormat=0}" />
         </Grid>
-        <TextBlock Style="{StaticResource Caption}" Text="Higher catches a quieter or less clear “Petryk”, but raises more false alarms." />
+        <TextBlock Style="{StaticResource Caption}" Text="Higher hears a quieter “Petryk”, but raises more false alarms. Try it in Microphone test." />
+
+        <Grid Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Speech model" Style="{StaticResource Field}" />
+            <ComboBox x:Name="SpeechModelBox" Grid.Column="1" ItemsSource="{Binding SpeechModels}" SelectedItem="{Binding SpeechModel}"
+                      ItemTemplate="{StaticResource Choice}" HorizontalAlignment="Stretch" AutomationProperties.Name="Speech model" />
+        </Grid>
+        <TextBlock Style="{StaticResource Caption}" Text="The language that “Петрик” and “Петрику” are heard in. Applies when listening restarts." />
 
         <TextBlock Text="Raised finger" Style="{StaticResource Section}" />
         <Grid>
@@ -81,17 +96,17 @@
         <TextBlock Text="Debugging" Style="{StaticResource Section}" />
         <CheckBox Content="Save the audio of the last trigger" IsChecked="{Binding DebugSaveLastTrigger}" />
         <TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                   Text="Warning: this writes the microphone audio around the last “Petryk” to a file under %LOCALAPPDATA%\ClaudePetryk. Leave it off unless you are tuning recognition." />
+                   Text="Warning: this writes the microphone audio around the last “Petryk” to a file under %&#x2060;LOCALAPPDATA%\ClaudePetryk. Leave it off unless you are tuning recognition." />
 
-        <TextBlock Text="Files" Style="{StaticResource Section}" />
-        <StackPanel Orientation="Horizontal">
-            <Button x:Name="OpenJsonButton" Content="Open settings.json" />
-            <Button x:Name="OpenLogsButton" Content="Open logs folder" Margin="8,0,0,0" />
-        </StackPanel>
-
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,28,0,0">
-            <Button x:Name="SaveButton" Content="Save" IsDefault="True" MinWidth="96" Style="{DynamicResource AccentButtonStyle}" />
-            <Button Content="Cancel" IsCancel="True" MinWidth="96" Margin="8,0,0,0" />
-        </StackPanel>
+        <DockPanel Margin="0,24,0,0">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button x:Name="SaveButton" Content="Save" IsDefault="True" MinWidth="96" Style="{DynamicResource AccentButtonStyle}" />
+                <Button Content="Cancel" IsCancel="True" MinWidth="96" Margin="8,0,0,0" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="OpenJsonButton" Content="Open settings.json" />
+                <Button x:Name="OpenLogsButton" Content="Open logs folder" Margin="8,0,0,0" />
+            </StackPanel>
+        </DockPanel>
     </StackPanel>
 </Window>
