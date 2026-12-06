@@ -5,12 +5,13 @@ using static ClaudePetryk.Taskbar.Native;
 
 namespace ClaudePetryk.Taskbar;
 
-internal enum ControllerSignal { SurfaceNote, TaskbarCreated, SettingChanged, ThemeChanged, DisplayChanged, Resumed, TimeChanged }
+/// <summary>DisplayState: wParam = GUID_CONSOLE_DISPLAY_STATE data (0 off, 1 on, 2 dimmed).</summary>
+internal enum ControllerSignal { SurfaceNote, TaskbarCreated, SettingChanged, ThemeChanged, DisplayChanged, Resumed, TimeChanged, DisplayState }
 
 /// <summary>
 /// Hidden normal top-level window on the UI thread. Broadcasts (TaskbarCreated, WM_SETTINGCHANGE, WM_DISPLAYCHANGE, power,
 /// time) reach only top-level windows, and never message-only ones, so a taskbar child could not get them. It also receives
-/// the surface thread's notes. One per thread.
+/// the surface thread's notes and the console display state (on, off, dimmed). One per thread.
 /// </summary>
 internal sealed unsafe class ControllerWindow : IDisposable
 {
@@ -20,6 +21,7 @@ internal sealed unsafe class ControllerWindow : IDisposable
 
     private readonly Action<ControllerSignal, nint, nint> _handler;
     private readonly uint _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
+    private nint _displayNotify;
     private int _errors;
 
     public ControllerWindow(Action<ControllerSignal, nint, nint> handler)
@@ -31,12 +33,18 @@ internal sealed unsafe class ControllerWindow : IDisposable
             GetModuleHandle(null), 0);
         if (Hwnd == 0)
             throw new InvalidOperationException($"Could not create the taskbar controller window (error {Marshal.GetLastPInvokeError()})");
+        _displayNotify = RegisterPowerSettingNotification(Hwnd, in GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_WINDOW_HANDLE);
+        if (_displayNotify == 0)
+            Log.Warn($"Display state notifications unavailable (error {Marshal.GetLastPInvokeError()})");
     }
 
     public nint Hwnd { get; private set; }
 
     public void Dispose()
     {
+        if (_displayNotify != 0)
+            UnregisterPowerSettingNotification(_displayNotify);
+        _displayNotify = 0;
         if (Hwnd != 0)
             DestroyWindow(Hwnd);
         Hwnd = 0;
@@ -81,6 +89,10 @@ internal sealed unsafe class ControllerWindow : IDisposable
             case WM_POWERBROADCAST:
                 if (wParam == PBT_APMRESUMEAUTOMATIC || wParam == PBT_APMRESUMESUSPEND)
                     _handler(ControllerSignal.Resumed, wParam, 0);
+                else if (wParam == PBT_POWERSETTINGCHANGE && lParam != 0
+                         && ((POWERBROADCAST_SETTING*)lParam)->PowerSetting == GUID_CONSOLE_DISPLAY_STATE
+                         && ((POWERBROADCAST_SETTING*)lParam)->DataLength >= sizeof(uint))
+                    _handler(ControllerSignal.DisplayState, (nint)((POWERBROADCAST_SETTING*)lParam)->Data, 0);
                 return 1;
             case WM_TIMECHANGE:
                 _handler(ControllerSignal.TimeChanged, 0, 0);

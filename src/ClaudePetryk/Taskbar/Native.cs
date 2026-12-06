@@ -23,7 +23,11 @@ internal static unsafe partial class Native
         WM_APPCOMMAND = 0x0319, WM_APP = 0x8000;
     public const uint SMTO_BLOCK = 0x1, SMTO_ABORTIFHUNG = 0x2;
     public const nint MA_NOACTIVATE = 3, PA_NOACTIVATE = 3, HTCLIENT = 1;
-    public const nint PBT_APMRESUMESUSPEND = 0x7, PBT_APMRESUMEAUTOMATIC = 0x12;
+    public const nint PBT_APMRESUMESUSPEND = 0x7, PBT_APMRESUMEAUTOMATIC = 0x12, PBT_POWERSETTINGCHANGE = 0x8013;
+    public const uint DEVICE_NOTIFY_WINDOW_HANDLE = 0;
+
+    /// <summary>Data: a DWORD, 0 = display off, 1 = on, 2 = dimmed.</summary>
+    public static readonly Guid GUID_CONSOLE_DISPLAY_STATE = new("6fe69556-704a-47a0-8f24-c28d936fda47");
 
     public const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
     public static readonly nint HWND_TOP = 0, HWND_TOPMOST = -1;
@@ -95,6 +99,15 @@ internal static unsafe partial class Native
 
     [StructLayout(LayoutKind.Sequential)]
     public struct BLENDFUNCTION { public byte BlendOp, BlendFlags, SourceConstantAlpha, AlphaFormat; }
+
+    /// <summary>POWERBROADCAST_SETTING with the first 4 bytes of Data (enough for the DWORD settings).</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POWERBROADCAST_SETTING
+    {
+        public Guid PowerSetting;
+        public uint DataLength;
+        public uint Data;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     public struct TRACKMOUSEEVENT
@@ -246,6 +259,14 @@ internal static unsafe partial class Native
 
     [LibraryImport("user32.dll", EntryPoint = "RegisterWindowMessageW", StringMarshalling = StringMarshalling.Utf16)]
     public static partial uint RegisterWindowMessage(string name);
+
+    /// <summary>WM_POWERBROADCAST / PBT_POWERSETTINGCHANGE for one setting to our own window; the current value arrives at once.</summary>
+    [LibraryImport("user32.dll", SetLastError = true)]
+    public static partial nint RegisterPowerSettingNotification(nint recipient, in Guid powerSettingGuid, uint flags);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool UnregisterPowerSettingNotification(nint handle);
 
     [LibraryImport("user32.dll")]
     public static partial nint SetWinEventHook(uint eventMin, uint eventMax, nint module,

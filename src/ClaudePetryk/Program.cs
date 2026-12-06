@@ -30,6 +30,11 @@ public static partial class Program
             AttachParentConsole();
             return Rendering.DevRender.Run(renderDir, Console.Out);
         }
+        if (args is ["--dev-mic", ..])
+        {
+            AttachParentConsole();
+            return Audio.DevMic.Run(args[1..], Console.Out);
+        }
 
         var restarted = args is [.., RestartedFlag];
         if (restarted)

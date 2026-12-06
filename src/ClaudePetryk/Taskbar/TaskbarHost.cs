@@ -37,6 +37,7 @@ public sealed unsafe class TaskbarHost : IDisposable
     private int _generation, _createFailures, _raises, _foregroundFailures, _lastReconciles = -1, _stuckTicks, _surfaceErrors, _hookErrors;
     private long _lastTickAt, _lastResumeAt;
     private bool _disposed, _hangReported, _explorerSlowLogged, _swapped;
+    private bool? _displayOn;
 
     public TaskbarHost(Dispatcher ui, TaskbarHostOptions options)
     {
@@ -78,6 +79,9 @@ public sealed unsafe class TaskbarHost : IDisposable
     public event Action? Resumed;
     public event Action? TimeChanged;
     public event Action? DisplayChanged;
+
+    /// <summary>The console display went off (false) or on (true; dimmed counts as on). Raised on change; the first report follows Start.</summary>
+    public event Action<bool>? DisplayStateChanged;
 
     /// <summary>
     /// The child surface's thread stopped pumping while Explorer still answers. Its window keeps taskbar input frozen until
@@ -213,7 +217,20 @@ public sealed unsafe class TaskbarHost : IDisposable
             case ControllerSignal.TimeChanged:
                 Raise(() => TimeChanged?.Invoke());
                 break;
+            case ControllerSignal.DisplayState:
+                OnDisplayState(wParam != 0); // 0 off, 1 on, 2 dimmed
+                break;
         }
+    }
+
+    // Own method: a lambda capturing a switch local would allocate its closure on every signal.
+    private void OnDisplayState(bool on)
+    {
+        if (_displayOn == on)
+            return;
+        _displayOn = on;
+        Log.Info($"Display {(on ? "on" : "off")}");
+        Raise(() => DisplayStateChanged?.Invoke(on));
     }
 
     private void OnResumed(string reason)

@@ -19,6 +19,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- WASAPI capture of the built-in microphone (Audio/); brings NAudio.Core. -->
+    <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The hare sprites (tools/sprites/FORMAT.md), read by SpriteAtlas.LoadEmbedded. -->
     <EmbeddedResource Include="..\..\assets\sprites\atlas.png" LogicalName="ClaudePetryk.Sprites.atlas.png" />
     <EmbeddedResource Include="..\..\assets\sprites\atlas.json" LogicalName="ClaudePetryk.Sprites.atlas.json" />
