@@ -1,0 +1,56 @@
+#pragma warning disable WPF0001 // ThemeMode (Fluent) is still marked experimental; it gives the native Windows 11 controls.
+using System.Windows;
+using ClaudePetryk.Infrastructure;
+
+namespace ClaudePetryk.UI;
+
+/// <summary>A simple form over settings.json. Save writes it atomically, raises <see cref="Saved"/> and closes; Cancel or Esc discards.</summary>
+public partial class SettingsWindow : Window
+{
+    private readonly string _path;
+    private readonly SettingsForm _form;
+
+    public SettingsWindow(string? settingsPath = null)
+    {
+        _path = settingsPath ?? AppPaths.SettingsFile;
+        _form = SettingsForm.From(AppSettings.Load(_path));
+        ThemeMode = ThemeMode.System;
+        InitializeComponent();
+        DataContext = _form;
+        SaveButton.Click += (_, _) => OnSave();
+        OpenJsonButton.Click += (_, _) =>
+        {
+            if (File.Exists(_path) || TrySave(AppSettings.Load(_path))) // a first run has no file yet: write the defaults
+                Shell.OpenTextFile(_path);
+        };
+        OpenLogsButton.Click += (_, _) => Shell.OpenFolder(AppPaths.LogsDir);
+    }
+
+    /// <summary>Raised after a successful save, with the settings as written.</summary>
+    public event Action<AppSettings>? Saved;
+
+    private void OnSave()
+    {
+        var settings = AppSettings.Load(_path); // fresh from disk: keys the form does not show keep their (hand-edited) values
+        _form.ApplyTo(settings);
+        if (!TrySave(settings))
+            return;
+        Saved?.Invoke(settings);
+        Close();
+    }
+
+    private bool TrySave(AppSettings settings)
+    {
+        try
+        {
+            settings.Save(_path);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"Saving {_path} failed: {e.Message}");
+            MessageBox.Show(this, $"Could not save the settings:\n{e.Message}", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+    }
+}

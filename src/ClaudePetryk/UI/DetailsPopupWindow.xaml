@@ -1,0 +1,156 @@
+<Window x:Class="ClaudePetryk.UI.DetailsPopupWindow"
+        x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:ClaudePetryk.UI"
+        Title="Claude usage" Width="340" SizeToContent="Height"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" ShowActivated="True"
+        Background="#1B2433" Foreground="White" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Secondary" Color="#B9C5D6" />
+        <SolidColorBrush x:Key="Divider" Color="#26FFFFFF" />
+        <SolidColorBrush x:Key="Link" Color="#8FE0FC" />
+        <LinearGradientBrush x:Key="Blue" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#4C79A8" Offset="0" />
+            <GradientStop Color="#8FE0FC" Offset="1" />
+        </LinearGradientBrush>
+
+        <Style x:Key="Caption" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{StaticResource Secondary}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+                <Trigger Property="Text" Value="{x:Null}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Windows 11 standard button: subtle fill, 4 px corners, lighter on hover. -->
+        <Style x:Key="FlyoutButton" TargetType="Button">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Background" Value="#1AFFFFFF" />
+            <Setter Property="BorderBrush" Value="#17FFFFFF" />
+            <Setter Property="Padding" Value="12,5,12,6" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome" CornerRadius="4" BorderThickness="1"
+                                Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
+                            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#26FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#0FFFFFFF" />
+                                <Setter Property="Foreground" Value="#C8FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate DataType="{x:Type ui:PopupRow}">
+            <Grid Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Caption}" />
+                <TextBlock Grid.Column="1" Text="{Binding Countdown}" Style="{StaticResource Caption}" Margin="12,0,0,0" />
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,0,2">
+                    <Run Text="{Binding Percent, Mode=OneWay}" FontSize="28" FontWeight="SemiBold"
+                         FontFamily="Segoe UI Variable Display, Segoe UI" /><Run Text=" left" Foreground="{StaticResource Secondary}" />
+                </TextBlock>
+                <Grid Grid.Row="2" Grid.ColumnSpan="2" Height="6" Margin="0,2,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="{Binding Fill}" />
+                        <ColumnDefinition Width="{Binding Rest}" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.ColumnSpan="2" CornerRadius="3" Background="#29FFFFFF" />
+                    <Border CornerRadius="3">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="{StaticResource Blue}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Severity}" Value="Amber">
+                                        <Setter Property="Background" Value="#FFB020" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Severity}" Value="Red">
+                                        <Setter Property="Background" Value="#FF5A52" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                    </Border>
+                </Grid>
+                <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding Reset}" Style="{StaticResource Caption}" />
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- Footer bar, darker like the footers of the Windows 11 network and volume flyouts. -->
+        <Border DockPanel.Dock="Bottom" Background="#33000000" BorderBrush="{StaticResource Divider}" BorderThickness="0,1,0,0" Padding="20,12,20,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Button x:Name="RefreshButton" Content="Refresh now" Style="{StaticResource FlyoutButton}" />
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="12">
+                    <Hyperlink x:Name="UsageLink" Foreground="{StaticResource Link}" TextDecorations="{x:Null}">Open claude.ai usage</Hyperlink>
+                </TextBlock>
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding RefreshStatus}" Style="{StaticResource Caption}" Margin="0,8,0,0" />
+            </Grid>
+        </Border>
+        <!-- Scrolls only when more windows arrive than the screen is tall (MaxHeight is set from the work area). -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Margin="20,16,20,4">
+                <TextBlock Text="Claude usage" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,14" />
+                <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                    <ItemsControl.Style>
+                        <!-- Stale numbers are dimmed, as on the taskbar. -->
+                        <Style TargetType="ItemsControl">
+                            <Setter Property="Opacity" Value="0.55" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding StaleText}" Value="{x:Null}">
+                                    <Setter Property="Opacity" Value="1" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ItemsControl.Style>
+                </ItemsControl>
+                <TextBlock Text="{Binding NoWindowsText}" Style="{StaticResource Caption}" Margin="0,0,0,12" />
+                <TextBlock Text="{Binding SourceText}" Style="{StaticResource Caption}" />
+                <TextBlock Text="{Binding StaleText}" Style="{StaticResource Caption}" Foreground="#FFC864" Margin="0,4,0,0" />
+                <Border Height="1" Background="{StaticResource Divider}" Margin="0,12,0,12" />
+                <TextBlock Text="{Binding MicText}" Style="{StaticResource Caption}" Foreground="White" />
+                <TextBlock Text="{Binding LastTriggerText}" Style="{StaticResource Caption}" Margin="0,2,0,12" />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
