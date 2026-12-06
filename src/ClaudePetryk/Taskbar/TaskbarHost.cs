@@ -11,18 +11,20 @@ namespace ClaudePetryk.Taskbar;
 /// <summary>
 /// Puts widget frames on the primary taskbar, centred in the free space left of the centred icons. Default surface (b): a
 /// child window of Shell_TrayWnd on its own thread; fallback (a): a top-most tool window, used when
-/// <see cref="TaskbarHostOptions.ForceTopLevel"/> is set, after 3 failed embeddings, or when the surface thread stops
-/// pumping. The host only places and hides; the app picks the widget mode (<see cref="Placement.Decide"/>).
+/// <see cref="TaskbarHostOptions.ForceTopLevel"/> is set or after 3 failed embeddings (until Explorer restarts). If the child
+/// surface's thread stops pumping, <see cref="SurfaceHung"/> asks the app to restart with the fallback.
+/// The host only places and hides; the app picks the widget mode (<see cref="Placement.Decide"/>).
 /// Create, start and dispose on the UI thread; <see cref="Present"/> may be called from any thread. Every event is raised
 /// on the UI dispatcher. One host per thread.
 /// </summary>
 public sealed unsafe class TaskbarHost : IDisposable
 {
-    private const int TickMs = 1500, StuckTicks = 4, MaxCreateFailures = 3;
+    private const int TickMs = 1500, StuckTicks = 4, MaxCreateFailures = 3, ProbeMs = 500;
 
     [ThreadStatic] private static TaskbarHost? t_self;
 
     private readonly Dispatcher _ui;
+    private readonly bool _forceTopLevel;
     private SurfaceMode _mode;
     private ControllerWindow? _controller;
     private TaskbarLocator? _locator;
@@ -31,14 +33,15 @@ public sealed unsafe class TaskbarHost : IDisposable
     private WidgetFrame? _lastFrame;
     private readonly StabilityFilter<bool> _suppressed = new(false);
     private nint _foregroundHook;
-    private int _generation, _createFailures, _raises, _foregroundFailures, _lastReconciles = -1, _stuckTicks;
+    private int _generation, _createFailures, _raises, _foregroundFailures, _lastReconciles = -1, _stuckTicks, _surfaceErrors, _hookErrors;
     private long _lastTickAt, _lastResumeAt;
-    private bool _disposed;
+    private bool _disposed, _hangReported, _explorerSlowLogged, _swapped;
 
     public TaskbarHost(Dispatcher ui, TaskbarHostOptions options)
     {
         _ui = ui;
-        _mode = options.ForceTopLevel ? SurfaceMode.TopMost : SurfaceMode.Child;
+        _forceTopLevel = options.ForceTopLevel;
+        _mode = _forceTopLevel ? SurfaceMode.TopMost : SurfaceMode.Child;
     }
 
     /// <summary>The applied layout; null while there is no usable taskbar (the widget is hidden then).</summary>
@@ -47,7 +50,14 @@ public sealed unsafe class TaskbarHost : IDisposable
     /// <summary>Screen rectangle (physical px) of the visible widget; null while hidden.</summary>
     public Rectangle? WidgetScreenRect { get; private set; }
 
+    /// <summary>
+    /// The widget can be seen: its window is shown, and the taskbar is neither auto-hidden nor under a fullscreen window (a
+    /// child surface stays shown there). Animation follows this.
+    /// </summary>
     public bool IsShown { get; private set; }
+
+    /// <summary>The window that had the foreground before the press of the latest click (set before Clicked / RightClicked).</summary>
+    public nint ForegroundBeforeClick { get; private set; }
 
     /// <summary>Counters for developer checks (UIA cost, hook traffic, z-order repairs).</summary>
     internal string Stats => _locator is not { Stats: var s } l ? "not started"
@@ -67,6 +77,13 @@ public sealed unsafe class TaskbarHost : IDisposable
     public event Action? Resumed;
     public event Action? TimeChanged;
     public event Action? DisplayChanged;
+
+    /// <summary>
+    /// The child surface's thread stopped pumping while Explorer still answers. Its window keeps taskbar input frozen until
+    /// this process exits (only the owning thread can destroy it), so restart with <see cref="TaskbarHostOptions.ForceTopLevel"/>.
+    /// Raised once.
+    /// </summary>
+    public event Action? SurfaceHung;
 
     public void Start()
     {
@@ -160,8 +177,7 @@ public sealed unsafe class TaskbarHost : IDisposable
         _locator!.Request();
         CheckSurfaceThread();
         _surface!.Reconcile();
-        if (_mode == SurfaceMode.TopMost)
-            UpdateSuppression();
+        UpdateSuppression(); // both modes: a covered child stays shown, but IsShown (and so the animation) must not
     }
 
     private void OnSignal(ControllerSignal signal, nint wParam, nint lParam)
@@ -173,6 +189,9 @@ public sealed unsafe class TaskbarHost : IDisposable
                 break;
             case ControllerSignal.TaskbarCreated:
                 Log.Info("TaskbarCreated: Explorer restarted, embedding again");
+                _createFailures = 0;
+                if (_mode == SurfaceMode.TopMost && !_forceTopLevel)
+                    SwitchMode(SurfaceMode.Child, "Explorer restarted, the new taskbar may take the child window");
                 _locator?.Request(full: true);
                 _surface?.Reconcile();
                 break;
@@ -217,6 +236,7 @@ public sealed unsafe class TaskbarHost : IDisposable
                 var (right, before) = (note == SurfaceWindow.Note.RightClicked, surface.ForegroundBeforePress);
                 Raise(() =>
                 {
+                    ForegroundBeforeClick = before;
                     (right ? RightClicked : Clicked)?.Invoke();
                     KeepForeground(before); // after the handler: a popup or menu it opened keeps the foreground
                 });
@@ -228,11 +248,7 @@ public sealed unsafe class TaskbarHost : IDisposable
             case SurfaceWindow.Note.Placed:
                 var placement = surface.LastPlacement;
                 WidgetScreenRect = placement.Shown ? placement.ScreenRect : null;
-                if (placement.Shown != IsShown)
-                {
-                    var shown = IsShown = placement.Shown;
-                    Raise(() => ShownChanged?.Invoke(shown));
-                }
+                UpdateShown();
                 break;
             case SurfaceWindow.Note.Created:
                 _createFailures = 0;
@@ -243,14 +259,16 @@ public sealed unsafe class TaskbarHost : IDisposable
                 if (_createFailures <= MaxCreateFailures || _createFailures % 100 == 0)
                     Log.Warn($"Taskbar surface window could not be created or painted ({Mode}, Win32 error {surface.LastErrorCode}, attempt {_createFailures})");
                 if (_createFailures >= MaxCreateFailures && _mode == SurfaceMode.Child)
-                    SwitchToTopMost($"embedding into Shell_TrayWnd failed {MaxCreateFailures} times");
+                    SwitchMode(SurfaceMode.TopMost, $"embedding into Shell_TrayWnd failed {MaxCreateFailures} times");
                 break;
             case SurfaceWindow.Note.Raised:
                 if (++_raises <= 5 || _raises % 100 == 0)
                     Log.Info($"Taskbar surface was covered by 0x{surface.LastAbove:X} ({ClassNameOf(surface.LastAbove)}); raised it (time {_raises})");
                 break;
             case SurfaceWindow.Note.Error:
-                Log.Error("Taskbar surface thread error", surface.TakeError());
+                var error = surface.TakeError();
+                if (Log.Sample(ref _surfaceErrors))
+                    Log.Error($"Taskbar surface thread error (error {_surfaceErrors})", error);
                 break;
         }
     }
@@ -281,35 +299,65 @@ public sealed unsafe class TaskbarHost : IDisposable
         return process == (uint)Environment.ProcessId && !IsWindowVisible(hwnd);
     }
 
-    private void SwitchToTopMost(string reason)
+    private void SwitchMode(SurfaceMode mode, string reason)
     {
-        Log.Warn($"Taskbar widget switches to the top-level fallback: {reason}");
-        (_mode, _createFailures) = (SurfaceMode.TopMost, 0);
-        InstallForegroundHook();
-        PublishTarget(); // the surface sees the new mode, drops the child and creates the top-level window
+        Log.Warn($"Taskbar widget switches to {(mode == SurfaceMode.Child ? "the child window" : "the top-level fallback")}: {reason}");
+        (_mode, _createFailures) = (mode, 0);
+        if (mode == SurfaceMode.TopMost)
+        {
+            InstallForegroundHook();
+            UpdateSuppression(); // the tick keeps it current in both modes; this read just shortens the confirmation
+        }
+        else if (_foregroundHook != 0)
+        {
+            UnhookWinEvent(_foregroundHook);
+            _foregroundHook = 0;
+        }
+        PublishTarget(); // the surface sees the new mode, drops its window and creates the other kind
         _surface?.Reconcile();
     }
 
     /// <summary>
-    /// Watchdog: the surface thread answers one reconcile per tick. If it stops pumping (it never should: no locks, IO or
-    /// cross-process calls there), a child surface would also freeze taskbar input, so replace it with a top-level one.
+    /// Watchdog: the surface thread answers one reconcile per tick, and it never should stop (no locks, IO or cross-process
+    /// calls there). A stuck child keeps taskbar input frozen through the attached queue, and only its own thread can destroy
+    /// it, so raise <see cref="SurfaceHung"/> for a restart; unless Explorer does not answer either: then our thread most
+    /// likely waits for it, and both recover together. A stuck top-level surface freezes nothing: replace it, once.
     /// </summary>
     private void CheckSurfaceThread()
     {
         var reconciles = _surface!.Reconciles;
         if (_lastReconciles < 0 || reconciles != _lastReconciles)
         {
-            (_lastReconciles, _stuckTicks) = (reconciles, 0);
+            (_lastReconciles, _stuckTicks, _explorerSlowLogged) = (reconciles, 0, false);
             return;
         }
         if (++_stuckTicks < StuckTicks)
             return;
-        Log.Error($"Taskbar surface thread has not pumped messages for {StuckTicks * TickMs / 1000.0:0.#} s; replacing it with a top-level surface");
+        _stuckTicks = 0; // check again after another StuckTicks ticks
+        var stuck = $"Taskbar surface thread has not pumped messages for {StuckTicks * TickMs / 1000.0:0.#} s";
+        if (_mode == SurfaceMode.Child)
+        {
+            if (SendMessageTimeout(FindWindow("Shell_TrayWnd", null), WM_NULL, 0, 0, SMTO_BLOCK | SMTO_ABORTIFHUNG, ProbeMs, out _) == 0)
+            {
+                if (!_explorerSlowLogged)
+                    Log.Warn($"{stuck}, and Explorer's taskbar does not answer within {ProbeMs} ms either: waiting for Explorer");
+                _explorerSlowLogged = true;
+            }
+            else if (!_hangReported)
+            {
+                _hangReported = true;
+                Log.Error($"{stuck} while Explorer answers: taskbar input stays frozen until this process exits; restarting with the top-level window");
+                Raise(() => SurfaceHung?.Invoke());
+            }
+            return;
+        }
+        if (_swapped)
+            return;
+        _swapped = true;
+        Log.Error($"{stuck}; replacing the top-level surface (once)");
         _surface.Abandon();
-        _mode = SurfaceMode.TopMost;
         Volatile.Write(ref _surface, new SurfaceWindow(_controller!.Hwnd, ++_generation));
-        (_lastReconciles, _stuckTicks) = (-1, 0);
-        InstallForegroundHook();
+        _lastReconciles = -1;
         PublishTarget();
         if (Volatile.Read(ref _lastFrame) is { } frame)
             _surface.SetFrame(frame);
@@ -337,21 +385,38 @@ public sealed unsafe class TaskbarHost : IDisposable
         }
         catch (Exception e)
         {
-            Log.Error("Foreground hook failed", e);
+            if (Log.Sample(ref self._hookErrors))
+                Log.Error($"Foreground hook failed (error {self._hookErrors})", e);
         }
     }
 
+    /// <summary>
+    /// Auto-hidden taskbar or fullscreen window on its monitor: the top-level fallback hides itself (a child goes with the
+    /// taskbar anyway), and in both modes <see cref="IsShown"/> turns false so the animation pauses. Kernel reads only.
+    /// </summary>
     private void UpdateSuppression()
     {
         var hide = Layout is not null && TrayInfo.Read() is { } tray
             && (TaskbarGeometry.IsTrayHidden(tray.Rect, tray.Monitor) || IsFullscreenOnTaskbarMonitor(tray));
         if (_suppressed.Offer(hide))
         {
-            Log.Info(hide ? "Taskbar hidden (auto-hide or fullscreen app): top-level widget hidden" : "Taskbar visible again");
+            Log.Info(hide
+                ? $"Taskbar hidden (auto-hide or fullscreen app): {(_mode == SurfaceMode.TopMost ? "top-level widget hidden" : "animation paused")}"
+                : "Taskbar visible again");
             PublishTarget();
+            UpdateShown();
         }
         else if (_suppressed.HasPending)
             _confirm?.Start(); // confirm with a second read before hiding or showing
+    }
+
+    private void UpdateShown()
+    {
+        var shown = _surface?.LastPlacement.Shown == true && !_suppressed.Applied;
+        if (shown == IsShown)
+            return;
+        IsShown = shown;
+        Raise(() => ShownChanged?.Invoke(shown));
     }
 
     private static bool IsFullscreenOnTaskbarMonitor(TrayInfo tray)
@@ -359,6 +424,8 @@ public sealed unsafe class TaskbarHost : IDisposable
         var foreground = GetForegroundWindow();
         if (foreground == 0 || IsIconic(foreground))
             return false;
+        if (IsZoomed(foreground) && (GetWindowLongPtr(foreground, GWL_STYLE) & WS_CAPTION) == WS_CAPTION)
+            return false; // a maximised app window also covers the monitor when the taskbar auto-hides, but is no fullscreen app
         GetWindowThreadProcessId(foreground, out var process);
         GetWindowThreadProcessId(tray.Hwnd, out var shell);
         if (process == (uint)Environment.ProcessId || process == shell)

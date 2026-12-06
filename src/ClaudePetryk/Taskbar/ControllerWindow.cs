@@ -20,6 +20,7 @@ internal sealed unsafe class ControllerWindow : IDisposable
 
     private readonly Action<ControllerSignal, nint, nint> _handler;
     private readonly uint _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
+    private int _errors;
 
     public ControllerWindow(Action<ControllerSignal, nint, nint> handler)
     {
@@ -55,7 +56,8 @@ internal sealed unsafe class ControllerWindow : IDisposable
             }
             catch (Exception e)
             {
-                Log.Error($"Taskbar controller failed on message 0x{msg:X}", e);
+                if (Log.Sample(ref self._errors))
+                    Log.Error($"Taskbar controller failed on message 0x{msg:X} (error {self._errors})", e);
             }
         }
         return DefWindowProc(hwnd, msg, wParam, lParam);

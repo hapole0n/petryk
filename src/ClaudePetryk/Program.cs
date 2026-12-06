@@ -13,6 +13,9 @@ public static partial class Program
     /// <summary>Appended by the menu's Restart: the new instance waits for the old one to release the mutex instead of exiting.</summary>
     public const string RestartedFlag = "--restarted";
 
+    /// <summary>Before <see cref="RestartedFlag"/>: the watchdog restarted a hung child surface; use the top-level window.</summary>
+    public const string TopLevelFlag = "--top-level";
+
     [STAThread]
     public static int Main(string[] args)
     {
@@ -30,6 +33,9 @@ public static partial class Program
 
         var restarted = args is [.., RestartedFlag];
         if (restarted)
+            args = args[..^1];
+        var topLevel = restarted && args is [.., TopLevelFlag];
+        if (topLevel)
             args = args[..^1];
         var mode = ParseArgs(args);
         if (mode == AppMode.DevHostTest && DevHostTest.TryParseArgs(args, out var seconds, out var topmost))
@@ -57,7 +63,7 @@ public static partial class Program
         }
         try
         {
-            var app = new App { Mode = mode.Value };
+            var app = new App { Mode = mode.Value, ForceTopLevel = topLevel };
             app.InitializeComponent();
             return app.Run();
         }

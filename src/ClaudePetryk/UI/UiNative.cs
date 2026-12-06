@@ -161,6 +161,17 @@ internal static partial class UiNative
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool IsWindowVisible(nint hwnd);
 
+    /// <summary>The primary mouse button is down now. GetAsyncKeyState reads the physical buttons, so follow a swap.</summary>
+    public static bool PrimaryButtonDown() => GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) != 0 ? VK_RBUTTON : VK_LBUTTON) < 0;
+
+    private const int VK_LBUTTON = 1, VK_RBUTTON = 2, SM_SWAPBUTTON = 23;
+
+    [LibraryImport("user32.dll")]
+    private static partial short GetAsyncKeyState(int key);
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetSystemMetrics(int index);
+
     [LibraryImport("user32.dll")]
     public static partial nint CreatePopupMenu();
 

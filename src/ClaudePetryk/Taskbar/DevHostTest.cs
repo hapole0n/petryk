@@ -62,6 +62,7 @@ public static class DevHostTest
         host.Resumed += () => Say("Resumed");
         host.TimeChanged += () => Say("TimeChanged");
         host.DisplayChanged += () => Say("DisplayChanged");
+        host.SurfaceHung += () => Say("SurfaceHung: the app would restart with the top-level window");
 
         Say($"dev host test for {seconds} s, mode {(topmost ? "topmost (forced)" : "child")}, light taskbar = {ThemeReader.IsTaskbarLight()}");
         host.Start();

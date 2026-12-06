@@ -45,7 +45,8 @@ public static class TaskbarDiagnostics
         else
             Line("  gap: none (no right bound found: the widget stays hidden)");
         Line($"  taskbar theme: {(ThemeReader.IsTaskbarLight() ? "light" : "dark")}");
-        Line("  window mode: child of Shell_TrayWnd (default); fallback: top-most tool window (ForceTopLevel or after 3 failed embeddings)");
+        Line("  window mode: child of Shell_TrayWnd (default); fallback: top-most tool window (ForceTopLevel, after 3 failed embeddings"
+             + " until Explorer restarts, or a restart after a hung surface thread)");
         return text.ToString().TrimEnd();
     }
 }

@@ -34,15 +34,20 @@ public partial class App : Application
     private PlacementFit? _fit;
     private bool _hasContent;
     private string? _refreshStatus;
+    private DateTimeOffset _refreshStatusAt;
+    private int _uiErrors;
     private SettingsWindow? _settings;
     private MicTestWindow? _micTest;
 
     public AppMode Mode { get; init; }
 
+    /// <summary>Use the top-level window from the start: set after the watchdog restarted a hung child surface.</summary>
+    public bool ForceTopLevel { get; init; }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        Log.Info($"ClaudePetryk {ConsoleCommands.Version} started ({Mode})");
+        Log.Info($"ClaudePetryk {ConsoleCommands.Version} started ({Mode}{(ForceTopLevel ? ", top-level window" : "")})");
 
         var atlas = SpriteAtlas.LoadEmbedded();
         _renderer = new WidgetRenderer(atlas);
@@ -61,10 +66,15 @@ public partial class App : Application
         _menu.OpenSettings += ShowSettings;
         _menu.MicrophoneTest += ShowMicTest;
         _menu.OpenLogs += () => Shell.OpenFolder(AppPaths.LogsDir);
-        _menu.Restart += Restart;
+        _menu.Restart += () => Restart(topLevel: false);
         _menu.Exit += () => Shutdown();
 
-        _host = new TaskbarHost(Dispatcher, new TaskbarHostOptions());
+        _host = new TaskbarHost(Dispatcher, new TaskbarHostOptions(ForceTopLevel));
+        _host.SurfaceHung += () =>
+        {
+            if (!Restart(topLevel: true))
+                Shutdown(); // even without a new instance: only the exit of this process unfreezes the taskbar
+        };
         _host.LayoutChanged += _ => Render();
         _host.ThemeChanged += () =>
         {
@@ -99,6 +109,15 @@ public partial class App : Application
             usage.ViewChanged += () => Dispatcher.BeginInvoke(DispatcherPriority.Normal, () => OnView(usage.Current));
             usage.Start();
         }
+
+        // Set last, so a failure above still ends the app. From here on one failed render or click must not remove the
+        // widget until the next logon (nothing restarts it).
+        DispatcherUnhandledException += (_, e) =>
+        {
+            if (Log.Sample(ref _uiErrors))
+                Log.Error($"UI error (error {_uiErrors})", e.Exception);
+            e.Handled = true;
+        };
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -117,7 +136,11 @@ public partial class App : Application
     private void OnView(UsageView view)
     {
         _view = view;
+        if (view.UpdatedAtUtc > _refreshStatusAt)
+            _refreshStatus = null; // data newer than the last "Refresh now" result: that result is old news
         _popup.Update(view, Mic);
+        if (_tooltip.IsVisible)
+            ShowTooltip(); // updates the text in place
         Render();
     }
 
@@ -179,7 +202,7 @@ public partial class App : Application
     {
         OnHover(false);
         if (_host.WidgetScreenRect is { } r)
-            _popup.Toggle(r);
+            _popup.Toggle(r, _host.ForegroundBeforeClick);
     }
 
     private void OnRightClick()
@@ -212,7 +235,7 @@ public partial class App : Application
 
     private void SetRefreshStatus(string text)
     {
-        _refreshStatus = text;
+        (_refreshStatus, _refreshStatusAt) = (text, DateTimeOffset.UtcNow);
         if (_view is { } view)
             _popup.Update(view, Mic); // re-renders at once when open
     }
@@ -240,23 +263,29 @@ public partial class App : Application
         _micTest.Activate();
     }
 
-    /// <summary>Starts a new instance that waits for this one's mutex (<see cref="Program.RestartedFlag"/>), then exits.</summary>
-    private void Restart()
+    /// <summary>
+    /// Starts a new instance that waits for this one's mutex (<see cref="Program.RestartedFlag"/>), then exits; false when the
+    /// new instance could not be started. <paramref name="topLevel"/>: the new one uses the top-level window (<see cref="Program.TopLevelFlag"/>).
+    /// </summary>
+    private bool Restart(bool topLevel)
     {
         try
         {
             var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
             if (Mode == AppMode.Demo)
                 start.ArgumentList.Add("--demo");
+            if (topLevel)
+                start.ArgumentList.Add(Program.TopLevelFlag);
             start.ArgumentList.Add(Program.RestartedFlag);
             Process.Start(start)?.Dispose();
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {
             Log.Error("Restart failed: could not start a new instance", e);
-            return;
+            return false;
         }
-        Log.Info("Restarting");
+        Log.Info(topLevel ? "Restarting with the top-level window" : "Restarting");
         Shutdown();
+        return true;
     }
 }

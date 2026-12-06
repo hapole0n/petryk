@@ -5,20 +5,23 @@ namespace ClaudePetryk.Taskbar;
 
 /// <summary>
 /// Hand-written Win32 interop for the taskbar host. Everything here either reads kernel window state (no message reaches
-/// Explorer) or acts on windows of the calling thread; nothing sends a message to Explorer.
+/// Explorer) or acts on windows of the calling thread. The one message to Explorer is the watchdog's WM_NULL probe
+/// (<see cref="SendMessageTimeout"/>, aborts if hung, 500 ms), sent from the UI thread only.
 /// </summary>
 internal static unsafe partial class Native
 {
-    public const uint WS_POPUP = 0x80000000, WS_CHILD = 0x40000000, WS_CLIPSIBLINGS = 0x04000000;
+    public const uint WS_POPUP = 0x80000000, WS_CHILD = 0x40000000, WS_CLIPSIBLINGS = 0x04000000, WS_CAPTION = 0x00C00000;
     public const uint WS_EX_TOPMOST = 0x8, WS_EX_NOPARENTNOTIFY = 0x4, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000,
         WS_EX_NOACTIVATE = 0x8000000;
-    public const int GWL_EXSTYLE = -20;
+    public const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
 
-    public const uint WM_ERASEBKGND = 0x0014, WM_SETTINGCHANGE = 0x001A, WM_TIMECHANGE = 0x001E, WM_SETCURSOR = 0x0020,
+    public const uint WM_NULL = 0, WM_ERASEBKGND = 0x0014, WM_SETTINGCHANGE = 0x001A, WM_TIMECHANGE = 0x001E, WM_SETCURSOR = 0x0020,
         WM_MOUSEACTIVATE = 0x0021, WM_CONTEXTMENU = 0x007B, WM_DISPLAYCHANGE = 0x007E, WM_NCDESTROY = 0x0082,
-        WM_NCHITTEST = 0x0084, WM_MOUSEMOVE = 0x0200, WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202, WM_RBUTTONDOWN = 0x0204,
-        WM_RBUTTONUP = 0x0205, WM_MOUSEWHEEL = 0x020A, WM_MOUSEHWHEEL = 0x020E, WM_POWERBROADCAST = 0x0218,
-        WM_POINTERACTIVATE = 0x024B, WM_MOUSELEAVE = 0x02A3, WM_DPICHANGED = 0x02E0, WM_APPCOMMAND = 0x0319, WM_APP = 0x8000;
+        WM_NCHITTEST = 0x0084, WM_GESTURE = 0x0119, WM_GESTURENOTIFY = 0x011A, WM_MOUSEMOVE = 0x0200, WM_LBUTTONDOWN = 0x0201,
+        WM_LBUTTONUP = 0x0202, WM_RBUTTONDOWN = 0x0204, WM_RBUTTONUP = 0x0205, WM_MOUSEWHEEL = 0x020A, WM_MOUSEHWHEEL = 0x020E,
+        WM_POWERBROADCAST = 0x0218, WM_POINTERACTIVATE = 0x024B, WM_MOUSELEAVE = 0x02A3, WM_DPICHANGED = 0x02E0,
+        WM_APPCOMMAND = 0x0319, WM_APP = 0x8000;
+    public const uint SMTO_BLOCK = 0x1, SMTO_ABORTIFHUNG = 0x2;
     public const nint MA_NOACTIVATE = 3, PA_NOACTIVATE = 3, HTCLIENT = 1;
     public const nint PBT_APMRESUMESUSPEND = 0x7, PBT_APMRESUMEAUTOMATIC = 0x12;
 
@@ -135,6 +138,10 @@ internal static unsafe partial class Native
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsZoomed(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool IsWindowVisible(nint hwnd);
 
     [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
@@ -196,6 +203,14 @@ internal static unsafe partial class Native
     [LibraryImport("user32.dll", EntryPoint = "PostThreadMessageW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool PostThreadMessage(uint threadId, uint msg, nint wParam, nint lParam);
+
+    /// <summary>Nonzero when the window procedure answered within <paramref name="timeoutMs"/>; 0 on timeout, hang or failure.</summary>
+    [LibraryImport("user32.dll", EntryPoint = "SendMessageTimeoutW")]
+    public static partial nint SendMessageTimeout(nint hwnd, uint msg, nint wParam, nint lParam, uint flags, uint timeoutMs, out nint result);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool CloseGestureInfoHandle(nint gestureInfo);
 
     [LibraryImport("user32.dll")]
     public static partial void PostQuitMessage(int exitCode);

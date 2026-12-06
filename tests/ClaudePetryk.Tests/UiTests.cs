@@ -47,7 +47,7 @@ public class PopupTextTests
             },
             m.Rows);
         Assert.Null(m.NoWindowsText);
-        Assert.Equal("Claude Code status line · updated 2 min ago", m.SourceText); // live clock: 2.5 min after the fetch
+        Assert.Equal("Claude Code status line · updated 2 min ago (14:58)", m.SourceText); // live clock: 2.5 min after the fetch
         Assert.Null(m.StaleText);
         Assert.Equal("Next refresh possible at 15:02:30", m.RefreshStatus);
         Assert.Equal(new System.Windows.GridLength(42, System.Windows.GridUnitType.Star), m.Rows[0].Fill);
@@ -61,7 +61,7 @@ public class PopupTextTests
         var m = PopupText.Build(view, NoMic, Now, refreshStatus: "  ");
 
         Assert.Equal("Stale: No network connection to api.anthropic.com.", m.StaleText);
-        Assert.Equal("Claude Code status line · updated 42 min ago", m.SourceText);
+        Assert.Equal("Claude Code status line · updated 42 min ago (14:18)", m.SourceText);
         Assert.Equal([Severity.Red, Severity.Amber], m.Rows.Select(r => r.Severity));
         Assert.Null(m.RefreshStatus); // blank status is hidden
     }

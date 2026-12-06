@@ -57,6 +57,15 @@ public class TaskbarGeometryTests
         int pid = 1000, string cls = "") => new(id, cls, Rectangle.FromLTRB(left, top, right, bottom), offscreen, pid);
 
     [Fact]
+    public void Before_UIA_answers_room_is_kept_for_the_Widgets_button_unless_it_is_off()
+    {
+        Assert.Equal(200, TaskbarGeometry.AssumedLeftBound(Tray, 120, widgetsOff: false)); // 160 DIP at 125 %
+        Assert.Null(TaskbarGeometry.AssumedLeftBound(Tray, 120, widgetsOff: true));
+        var layout = TaskbarGeometry.Compose(1, Tray, 120, 684, null, TaskbarGeometry.AssumedLeftBound(Tray, 120, false), "win32:Start")!;
+        Assert.Equal(Rectangle.FromLTRB(200, 1020, 684, 1080), layout.GapRect);
+    }
+
+    [Fact]
     public void Left_obstacle_is_the_right_most_element_left_of_the_bound()
     {
         var elements = new[] { E("WidgetsButton", 4, 160), E("Weather", 20, 150), E("StartButton", 684, 740), E("Clock", 1800, 1900) };

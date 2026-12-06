@@ -14,6 +14,9 @@ public static partial class Log
     public static void Warn(string message) => s_log?.Write("WARN", message);
     public static void Error(string message, Exception? ex = null) => s_log?.Write("ERROR", ex is null ? message : $"{message}: {ex}");
 
+    /// <summary>Throttle for hot paths: true for the 1st to 3rd and then every 100th call with the same <paramref name="counter"/>.</summary>
+    public static bool Sample(ref int counter) => ++counter <= 3 || counter % 100 == 0;
+
     /// <summary>Redacts anything that looks like an OAuth/API token.</summary>
     public static string Scrub(string text) =>
         TokenField().Replace(AnthropicKey().Replace(Bearer().Replace(text, "$1***"), "sk-ant-***"), "$1***");

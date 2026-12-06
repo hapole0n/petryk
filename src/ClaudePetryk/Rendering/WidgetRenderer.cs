@@ -11,7 +11,7 @@ namespace ClaudePetryk.Rendering;
 
 /// <summary>
 /// Draws the taskbar widget in physical pixels: the hare on the left at an integer scale with nearest-neighbour
-/// sampling, then two rows "5h" and "7d": label, bar, percent left and reset time (Full) or label and percent (Compact).
+/// sampling, then two rows "5h" and "7d": label, bar, percent left and reset time (Full) or label and percent left (Compact).
 /// SetContent renders text and bars once into a cached layer (UI thread: it uses WPF text); ComposeFrame copies that layer and
 /// draws one sprite frame on it (any thread, no allocations).
 /// </summary>
@@ -209,7 +209,7 @@ public sealed class WidgetRenderer
             var art = p.Scale;
             var barH = art * Math.Max(2, (int)Math.Round(BarHeightDip * f / art, MidpointRounding.AwayFromZero));
             var barW = art * (int)Math.Round(BarWidthDip * f / art, MidpointRounding.AwayFromZero);
-            for (var i = 0; i < rows.Length; i++)
+            for (var i = 0; i < rows.Length && barH <= heightPx; i++) // a band lower than the bar (transient) gets none
             {
                 var top = (int)Math.Round(Baseline(i) - cap / 2 - barH / 2.0, MidpointRounding.AwayFromZero);
                 p.Bars.Add((new PxRect(x, Math.Clamp(top, 0, Math.Max(0, heightPx - barH)), barW, barH), rows[i].Fill, rows[i].Severity));
@@ -217,11 +217,12 @@ public sealed class WidgetRenderer
             x += barW + Px(GapBarDip);
         }
 
-        // Percent column, right-aligned; at least as wide as "100% left" so the widget does not jump when numbers change.
+        // Percent column, right-aligned; at least as wide as "≈100% left" so the widget does not jump when numbers change.
+        // "left" in both modes: a bare number would not say whether it is used or left.
         // A missing window's dash lines up with the other row's "%", not with its "left".
-        var pcts = rows.Select(r => r.Fill is null ? Add(Dash, pal.Secondary) : Add(r.Pct, pal.Percent(r.Severity), full ? LeftWord : null)).ToArray();
-        var pctW = Math.Max(Measure(full ? "100%" + LeftWord : "100%"), pcts.Max(Width));
-        var leftW = full ? Measure(LeftWord) : 0;
+        var pcts = rows.Select(r => r.Fill is null ? Add(Dash, pal.Secondary) : Add(r.Pct, pal.Percent(r.Severity), LeftWord)).ToArray();
+        var pctW = Math.Max(Measure("≈100%" + LeftWord), pcts.Max(Width));
+        var leftW = Measure(LeftWord);
         for (var i = 0; i < rows.Length; i++)
             Place(pcts[i], x + pctW - Width(pcts[i]) - (rows[i].Fill is null ? leftW : 0), i);
         x += pctW;
@@ -231,7 +232,7 @@ public sealed class WidgetRenderer
             x += Px(GapPctDip);
             var iconW = Measure(ResetIcon, IconFont);
             var timeX = x + iconW + Px(GapIconDip);
-            var timeW = TimeRefs.Max(d => Measure(d + " 00:00"));
+            var timeW = TimeRefs.Max(d => Measure("≈" + d + " 00:00"));
             for (var i = 0; i < rows.Length; i++)
             {
                 if (rows[i].Reset.Length == 0)
@@ -260,7 +261,10 @@ public sealed class WidgetRenderer
 
         AddHalo(px, w, h, pal.Halo);
         foreach (var (box, fill, severity) in p.Bars)
-            DrawBar(px, w, box, p.Scale, fill, pal.Bar(severity), pal.Track);
+        {
+            if (fill is not null) // a missing window gets no bar: an empty track would read as "0 % left"
+                DrawBar(px, w, box, p.Scale, fill, pal.Bar(severity), pal.Track);
+        }
         for (var i = 0; i < px.Length; i++)
         {
             if (stale)

@@ -39,6 +39,8 @@ public sealed class WidgetTooltip
 
     internal nint Handle => new WindowInteropHelper(_window).Handle;
 
+    public bool IsVisible => _window.IsVisible;
+
     /// <summary>Shows (or updates) <paramref name="text"/> above <paramref name="anchorPx"/> (physical px) without taking focus.</summary>
     public void ShowAt(Rectangle anchorPx, string text)
     {

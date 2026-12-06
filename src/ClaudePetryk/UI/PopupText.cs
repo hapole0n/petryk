@@ -23,7 +23,7 @@ public static class PopupText
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    /// <summary>The popup at <paramref name="nowUtc"/>: countdowns and "updated N min ago" run on the live clock, not the view's.</summary>
+    /// <summary>The popup at <paramref name="nowUtc"/>: countdowns and "updated N min ago (14:03)" run on the live clock, not the view's.</summary>
     public static PopupModel Build(UsageView v, MicStatus mic, DateTimeOffset nowUtc, string? refreshStatus)
     {
         var rows = new[] { v.FiveHour, v.SevenDay }.OfType<WindowView>().Concat(v.Extra)
@@ -33,7 +33,9 @@ public static class PopupText
         return new PopupModel(
             rows,
             rows.Count == 0 && v.UpdatedAtUtc is not null ? "No usage windows reported." : null,
-            v.UpdatedAtUtc is { } u ? $"{UsageFormatter.SourceName(v.Source)} · updated {UsageFormatter.Ago(nowUtc - u)}" : "No usage data yet",
+            v.UpdatedAtUtc is { } u
+                ? $"{UsageFormatter.SourceName(v.Source)} · updated {UsageFormatter.Ago(nowUtc - u)} ({TimeZoneInfo.ConvertTime(u, v.TimeZone).ToString("HH:mm", Inv)})"
+                : "No usage data yet",
             v.IsStale ? "Stale: " + v.StaleDetail : null,
             string.IsNullOrWhiteSpace(refreshStatus) ? null : refreshStatus,
             Mic(mic),
@@ -55,7 +57,7 @@ public static class PopupText
     /// </summary>
     public static string Reset(WindowView w, UsageView v, DateTimeOffset nowUtc)
     {
-        var at = w.ResetsAtUtc is { } r ? TimeZoneInfo.ConvertTime(r, v.TimeZone).ToString("ddd d MMM HH:mm", Inv) : null;
+        var at = w.ResetsAtUtc is { } r ? UsageFormatter.LocalReset(r, v.TimeZone).ToString("ddd d MMM HH:mm", Inv) : null;
         var text = (w.IsAssumedReset, at) switch
         {
             (false, null) => "Reset time unknown",

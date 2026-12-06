@@ -252,7 +252,9 @@ internal sealed unsafe class SurfaceWindow : IDisposable
     private nint CoveredBy()
     {
         var mine = _placement.ScreenRect;
-        for (var h = GetWindow(_parent, GW_CHILD); h != 0 && h != _hwnd; h = GetWindow(h, GW_HWNDNEXT))
+        // Bounded: Explorer reorders its children meanwhile, and an unbounded GetWindow walk can loop (Shell_TrayWnd has ~10).
+        var h = GetWindow(_parent, GW_CHILD);
+        for (var i = 0; i < 64 && h != 0 && h != _hwnd; i++, h = GetWindow(h, GW_HWNDNEXT))
         {
             if (IsWindowVisible(h) && WindowRect(h) is { } r && r.IntersectsWith(mine))
                 return h;
@@ -270,6 +272,8 @@ internal sealed unsafe class SurfaceWindow : IDisposable
             return false; // after a failure, retry on the next reconcile rather than on every frame
 
         var child = t.Mode == SurfaceMode.Child;
+        if (child && !IsWindow(t.Tray))
+            return false; // Explorer restarted and the layout still names the old taskbar: no embedding failure, wait for the new one
         var ex = child
             ? WS_EX_LAYERED | WS_EX_NOPARENTNOTIFY | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
             : WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST;
@@ -418,7 +422,12 @@ internal sealed unsafe class SurfaceWindow : IDisposable
             case WM_SETCURSOR:
                 SetCursor(_arrow);
                 return 1;
-            case WM_MOUSEWHEEL or WM_MOUSEHWHEEL or WM_APPCOMMAND or WM_CONTEXTMENU:
+            case WM_MOUSEWHEEL or WM_MOUSEHWHEEL or WM_APPCOMMAND or WM_CONTEXTMENU or WM_GESTURENOTIFY:
+                return 0;
+            case WM_GESTURE: // touch and pen; taps should still arrive as mouse clicks promoted from pointer input
+                // shortcut: gestures get no default handling (DefWindowProc would send them into Explorer), untested on a touch
+                // device; handle WM_POINTER* there if taps or press-and-hold do not reach the widget
+                CloseGestureInfoHandle(lParam);
                 return 0;
             case WM_NCHITTEST:
                 return HTCLIENT;

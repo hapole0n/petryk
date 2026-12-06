@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Automation;
 using System.Windows.Threading;
 using ClaudePetryk.Infrastructure;
+using Microsoft.Win32;
 using static ClaudePetryk.Taskbar.Native;
 using WpfRect = System.Windows.Rect;
 
@@ -26,6 +27,23 @@ internal readonly record struct TrayInfo(nint Hwnd, Rectangle Rect, int Dpi, Rec
             start = null;
         return new TrayInfo(tray, rect, (int)GetDpiForWindow(tray), info.Monitor.ToRectangle(), (info.Flags & MONITORINFOF_PRIMARY) != 0, start);
     }
+
+    /// <summary>HKCU ...\Explorer\Advanced\TaskbarDa = 0: the Widgets button is switched off. Missing or unreadable: it may be on.</summary>
+    public static bool WidgetsSwitchedOff()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced");
+            return key?.GetValue("TaskbarDa") is 0;
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The left bound to assume while UIA has not answered on this taskbar yet (see <see cref="TaskbarGeometry.AssumedLeftBound"/>).</summary>
+    public int? AssumedLeftBound() => TaskbarGeometry.AssumedLeftBound(Rect, Dpi, WidgetsSwitchedOff());
 }
 
 /// <summary>One locator pass: the candidate layout plus what it was built from (for logs and --diagnostics).</summary>
@@ -56,6 +74,7 @@ internal sealed class UiaWorker : IDisposable
     private AutomationElement? _start, _repeater, _left;
     private string? _leftName;
     private int? _lastLeft;
+    private bool _answered; // a pass succeeded on this taskbar window, so _lastLeft is known
     private int _sinceFull, _fullFailures;
     private long _nextFullAt;
 
@@ -121,13 +140,13 @@ internal sealed class UiaWorker : IDisposable
         if (TrayInfo.Read() is not { } tray)
         {
             DropElements();
-            (_tray, _lastLeft) = (0, null);
+            (_tray, _lastLeft, _answered) = (0, null, false);
             return new TaskbarScan(null, null, null, null, null, null, full, 0, "no Shell_TrayWnd", watch.Elapsed);
         }
         if (tray.Hwnd != _tray)
         {
             DropElements();
-            (_tray, _lastLeft, _fullFailures, _nextFullAt, full) = (tray.Hwnd, null, 0, 0, true);
+            (_tray, _lastLeft, _answered, _fullFailures, _nextFullAt, full) = (tray.Hwnd, null, false, 0, 0, true);
         }
         full |= (_start is null && _repeater is null) || ++_sinceFull >= FullScanEvery;
         if (full && Environment.TickCount64 < _nextFullAt)
@@ -153,8 +172,7 @@ internal sealed class UiaWorker : IDisposable
                 if (left is null)
                     _sinceFull = FullScanEvery; // the obstacle went away: look again next time
             }
-            _lastLeft = left?.Right;
-            _fullFailures = 0;
+            (_lastLeft, _answered, _fullFailures) = (left?.Right, true, 0);
         }
         catch (Exception e)
         {
@@ -169,7 +187,9 @@ internal sealed class UiaWorker : IDisposable
             : tray.Win32Start is { } w ? (w.Left, w, "win32:Start")
             : ((int?)null, (Rectangle?)null, "none");
         // Without fresh UIA data keep the last obstacle seen on this taskbar: guessing "none" could cover the Widgets button.
-        var layout = TaskbarGeometry.Compose(tray.Hwnd, tray.Rect, tray.Dpi, right, band, error is null ? left?.Right : _lastLeft, source);
+        // Before the first good pass on it nothing is known, which is not "no obstacle" either.
+        var leftBound = error is null ? left?.Right : _answered ? _lastLeft : tray.AssumedLeftBound();
+        var layout = TaskbarGeometry.Compose(tray.Hwnd, tray.Rect, tray.Dpi, right, band, leftBound, source);
         return new TaskbarScan(layout, tray, start, repeaterLeft, _leftName, left, full, count, error, watch.Elapsed);
     }
 
@@ -249,7 +269,7 @@ internal sealed class UiaWorker : IDisposable
 /// </summary>
 internal sealed unsafe class TaskbarLocator : IDisposable
 {
-    private const int DebounceMs = 100, ConfirmMs = 120, TimeoutMs = 2000;
+    private const int DebounceMs = 100, ConfirmMs = 120, TimeoutMs = 2000, FullGapMs = 2000;
 
     [ThreadStatic] private static TaskbarLocator? t_self;
 
@@ -257,10 +277,10 @@ internal sealed unsafe class TaskbarLocator : IDisposable
     private readonly UiaWorker _worker = new();
     private readonly StabilityFilter<TaskbarLayout> _stable = new();
     private readonly DispatcherTimer _soon;
-    private bool _fullWanted, _again, _timeoutLogged;
-    private long _postedAt, _lastEventAt;
+    private bool _fullWanted, _again, _timeoutLogged, _uiaFailing;
+    private long _postedAt, _lastEventAt, _lastFullAt = -FullGapMs;
     private nint _hook, _hookTray;
-    private string? _lastError = "";
+    private int _hookErrors;
 
     public TaskbarLocator(Dispatcher ui)
     {
@@ -293,7 +313,10 @@ internal sealed unsafe class TaskbarLocator : IDisposable
         Request(full: true);
     }
 
-    /// <summary>Recompute soon; <paramref name="full"/> also rediscovers the UIA elements.</summary>
+    /// <summary>
+    /// Recompute soon; <paramref name="full"/> also rediscovers the UIA elements, at most once per 2 s (settings and display
+    /// broadcasts come in bursts, and a full scan walks Explorer's whole tree): a later one runs when the gap has passed.
+    /// </summary>
     public void Request(bool full = false)
     {
         _fullWanted |= full;
@@ -304,9 +327,13 @@ internal sealed unsafe class TaskbarLocator : IDisposable
                 WithoutUia();
             return;
         }
-        _postedAt = Environment.TickCount64;
-        if (_worker.TryPost(_fullWanted, scan => _ui.BeginInvoke(DispatcherPriority.Normal, () => OnScan(scan))))
-            _fullWanted = false;
+        var now = Environment.TickCount64;
+        var fullNow = _fullWanted && now - _lastFullAt >= FullGapMs;
+        if (_fullWanted && !fullNow)
+            Schedule((int)(FullGapMs - (now - _lastFullAt)));
+        _postedAt = now;
+        if (_worker.TryPost(fullNow, scan => _ui.BeginInvoke(DispatcherPriority.Normal, () => OnScan(scan))) && fullNow)
+            (_fullWanted, _lastFullAt) = (false, now);
     }
 
     public void Dispose()
@@ -326,13 +353,13 @@ internal sealed unsafe class TaskbarLocator : IDisposable
         _timeoutLogged = false;
         var ms = scan.Elapsed.TotalMilliseconds;
         Stats = (Stats.Passes + 1, Stats.FullScans + (scan.FullScan ? 1 : 0), scan.FullScan ? ms : Stats.LastFullMs, Math.Max(Stats.SlowestMs, ms));
-        if (scan.UiaError != _lastError)
+        if ((scan.UiaError is not null) != _uiaFailing) // transitions only: the message text varies from pass to pass
         {
-            if (scan.UiaError is not null)
+            _uiaFailing = scan.UiaError is not null;
+            if (_uiaFailing)
                 Log.Warn($"Taskbar UIA pass failed ({scan.UiaError}); right bound from {scan.Layout?.Source ?? "nothing"}");
-            else if (_lastError is not null and not "")
+            else
                 Log.Info("Taskbar UIA pass works again");
-            _lastError = scan.UiaError;
         }
         EnsureHook(scan.Tray?.Hwnd ?? 0);
         Consider(scan.Layout);
@@ -350,7 +377,9 @@ internal sealed unsafe class TaskbarLocator : IDisposable
             Log.Warn($"Taskbar UIA pass is taking more than {TimeoutMs} ms; using the Win32 Start window meanwhile");
         _timeoutLogged = true;
         var tray = TrayInfo.Read();
-        var keepLeft = _stable.Applied is { WidgetsButtonFound: true } a && a.TrayHwnd == tray?.Hwnd ? a.GapRect.Left : (int?)null;
+        var keepLeft = _stable.Applied is { } a && a.TrayHwnd == tray?.Hwnd
+            ? a.WidgetsButtonFound ? a.GapRect.Left : null
+            : tray?.AssumedLeftBound(); // nothing known about this taskbar yet
         Consider(tray is { } t ? TaskbarGeometry.Compose(t.Hwnd, t.Rect, t.Dpi, t.Win32Start?.Left, t.Win32Start, keepLeft, "win32:Start") : null);
     }
 
@@ -400,7 +429,8 @@ internal sealed unsafe class TaskbarLocator : IDisposable
         }
         catch (Exception e)
         {
-            Log.Error("Taskbar location hook failed", e);
+            if (Log.Sample(ref self._hookErrors))
+                Log.Error($"Taskbar location hook failed (error {self._hookErrors})", e);
         }
     }
 }

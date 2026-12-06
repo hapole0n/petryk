@@ -13,8 +13,11 @@ public static class UsageFormatter
     /// <summary>Taskbar reset time: "18:40" for 5h, "Thu 09:00" otherwise, "≈" prefix when assumed, "" when unknown.</summary>
     public static string ResetShort(WindowView w, TimeZoneInfo tz) =>
         w.ResetsAtUtc is { } r
-            ? (w.IsAssumedReset ? "≈" : "") + TimeZoneInfo.ConvertTime(r, tz).ToString(w.Key == "five_hour" ? "HH:mm" : "ddd HH:mm", Inv)
+            ? (w.IsAssumedReset ? "≈" : "") + LocalReset(r, tz).ToString(w.Key == "five_hour" ? "HH:mm" : "ddd HH:mm", Inv)
             : "";
+
+    /// <summary>A reset time for display: local, rounded to the nearest minute (the API sends 04:59:59.65 for a 05:00 reset).</summary>
+    public static DateTimeOffset LocalReset(DateTimeOffset resetUtc, TimeZoneInfo tz) => TimeZoneInfo.ConvertTime(resetUtc.AddSeconds(30), tz);
 
     /// <summary>"in 2 h 13 min", "in 3 d 4 h", "in &lt;1 min".</summary>
     public static string Countdown(TimeSpan t) => t < TimeSpan.FromMinutes(1) ? "in <1 min" : "in " + Duration(t);
@@ -43,7 +46,7 @@ public static class UsageFormatter
         var left = $"{Percent(w)} left";
         if (w.ResetsAtUtc is not { } r)
             return w.IsAssumedReset ? left + " · window has reset, next reset time unknown" : left;
-        var local = TimeZoneInfo.ConvertTime(r, v.TimeZone).ToString("ddd d MMM HH:mm", Inv);
+        var local = LocalReset(r, v.TimeZone).ToString("ddd d MMM HH:mm", Inv);
         return $"{left} · resets {(w.IsAssumedReset ? "≈" : "")}{local} ({Countdown(r - v.NowUtc)})";
     }
 

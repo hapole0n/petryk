@@ -233,10 +233,40 @@ public class WidgetRendererTests
     {
         var r = new WidgetRenderer(Atlas);
         var expected = r.MeasureWidths(RenderTestUtil.View(42, 69), 60, 120);
-        foreach (var view in new[] { RenderTestUtil.View(9, 100), RenderTestUtil.View(100, 1), RenderTestUtil.View(0, 0), RenderTestUtil.View(null, 69) })
+        foreach (var view in new[] { RenderTestUtil.View(9, 100), RenderTestUtil.View(100, 1), RenderTestUtil.View(0, 0), RenderTestUtil.View(null, 69),
+                     RenderTestUtil.View(100, 100, assumed: true) }) // "≈" is reserved too
             Assert.Equal(expected, r.MeasureWidths(view, 60, 120));
         Assert.InRange(expected.Full, 250, 400);    // about 340 px at 125 %: fits the 684 px gap with room to spare
         Assert.InRange(expected.Compact, 120, 200);
+    });
+
+    [Fact]
+    public void A_missing_window_gets_no_bar_unlike_zero_left() => RenderTestUtil.OnSta(() =>
+    {
+        var r = new WidgetRenderer(Atlas);
+        int InkInFirstBar(UsageView view)
+        {
+            r.SetContent(view, WidgetTheme.Dark, 60, 120, WidgetMode.Full);
+            var f = r.ComposeFrame("head_0");
+            var px = RenderTestUtil.Pixels(f);
+            var box = r.BarBoxes[0];
+            var ink = 0;
+            for (var y = box.Top; y < box.Bottom; y++)
+                for (var x = box.Left; x < box.Right; x++)
+                    ink += px[y * f.Width + x] >> 24 > 1 ? 1 : 0;
+            return ink;
+        }
+        Assert.Equal(0, InkInFirstBar(RenderTestUtil.View(null, 69)));
+        Assert.True(InkInFirstBar(RenderTestUtil.View(0, 69)) > 0); // 0 % left still shows its empty track
+    });
+
+    [Fact]
+    public void A_band_lower_than_the_bar_renders_without_bars() => RenderTestUtil.OnSta(() =>
+    {
+        var r = new WidgetRenderer(Atlas);
+        r.SetContent(RenderTestUtil.View(42, 69), WidgetTheme.Dark, 6, 120, WidgetMode.Full); // used to throw
+        Assert.Empty(r.BarBoxes);
+        Assert.Equal(6, r.ComposeFrame("head_0").Height);
     });
 
     [Fact]

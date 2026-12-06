@@ -262,6 +262,19 @@ public class UsageFormatterTests
     }
 
     [Fact]
+    public void Reset_times_round_to_the_nearest_minute()
+    {
+        // The API sends a fraction of a second before the boundary; Claude Code's status line says 09:30.
+        var reset = T("2026-12-06T08:29:59.649935Z");
+        Assert.Equal("09:30", ResetShort5h(reset));
+        var v = UsageAggregator.Compose(null, new UsageSnapshot(new UsageWindow(50, reset), null, [], T("2026-12-06T08:00:00Z"), UsageSource.OAuth),
+            SourceStatus.Ok, SourceStatus.Ok, T("2026-12-06T08:00:00Z"), Warsaw);
+        Assert.Equal("50% left · resets Sun 6 Dec 09:30 (in 29 min)", UsageFormatter.Describe(v.FiveHour!, v));
+        Assert.Equal("Resets Sun 6 Dec 09:30", ClaudePetryk.UI.PopupText.Reset(v.FiveHour!, v, T("2026-12-06T08:00:00Z")));
+        Assert.Equal("09:29", ResetShort5h(T("2026-12-06T08:29:29Z"))); // nearest, not up
+    }
+
+    [Fact]
     public void Spring_forward_day_in_Warsaw()
     {
         // 29 Mar 2026: 02:00 CET jumps to 03:00 CEST at 01:00 UTC.

@@ -90,6 +90,13 @@ public static class TaskbarGeometry
         return new TaskbarLayout(trayHwnd, trayRect, dpi, Rectangle.FromLTRB(left, top, right, bottom), top, bottom, found, source);
     }
 
+    /// <summary>
+    /// Left bound to assume while UIA has not answered on a taskbar yet: room for the Widgets button (weather, up to ~160 DIP
+    /// at the left edge) unless it is switched off; null = none.
+    /// </summary>
+    public static int? AssumedLeftBound(Rectangle tray, int dpi, bool widgetsOff) =>
+        widgetsOff ? null : tray.Left + (int)Math.Ceiling(160 * dpi / 96.0);
+
     /// <summary>A window that covers the whole monitor (within <paramref name="tolerance"/> px): fullscreen.</summary>
     public static bool CoversMonitor(Rectangle window, Rectangle monitor, int tolerance = 2) =>
         window.Left <= monitor.Left + tolerance && window.Top <= monitor.Top + tolerance

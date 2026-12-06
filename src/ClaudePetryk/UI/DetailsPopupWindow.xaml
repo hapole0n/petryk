@@ -78,6 +78,19 @@
                 <TextBlock Text="{Binding Heading}" Style="{StaticResource Caption}" />
                 <TextBlock Grid.Column="1" Text="{Binding Countdown}" Style="{StaticResource Caption}" Margin="12,0,0,0" />
                 <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,0,2">
+                    <!-- The number takes the taskbar's warning colours (dark theme); " left" keeps its own grey. -->
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Severity}" Value="Amber">
+                                    <Setter Property="Foreground" Value="#FFC83D" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Severity}" Value="Red">
+                                    <Setter Property="Foreground" Value="#FF8A8A" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
                     <Run Text="{Binding Percent, Mode=OneWay}" FontSize="28" FontWeight="SemiBold"
                          FontFamily="Segoe UI Variable Display, Segoe UI" /><Run Text=" left" Foreground="{StaticResource Secondary}" />
                 </TextBlock>
