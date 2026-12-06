@@ -14,6 +14,8 @@ public static partial class Program
     {
         Log.Init(AppPaths.LogsDir);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error("Unhandled exception", e.ExceptionObject as Exception);
+        if (args is ["--dev-ui", ..])
+            return UI.DevUi.Run(args[1..]); // developer screenshots of the popups (see UI/DevUi.cs)
 
         var mode = ParseArgs(args);
         if (mode is null or AppMode.PrintUsage or AppMode.Diagnostics)
