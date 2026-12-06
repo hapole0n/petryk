@@ -1,9 +1,10 @@
 using System.Runtime.InteropServices;
 using ClaudePetryk.Infrastructure;
+using ClaudePetryk.Taskbar;
 
 namespace ClaudePetryk;
 
-public enum AppMode { Normal, Demo, PrintUsage, Diagnostics }
+public enum AppMode { Normal, Demo, PrintUsage, Diagnostics, DevHostTest }
 
 public static partial class Program
 {
@@ -16,6 +17,11 @@ public static partial class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error("Unhandled exception", e.ExceptionObject as Exception);
 
         var mode = ParseArgs(args);
+        if (mode == AppMode.DevHostTest && DevHostTest.TryParseArgs(args, out var seconds, out var topmost))
+        {
+            AttachParentConsole();
+            return DevHostTest.Run(seconds, topmost);
+        }
         if (mode is null or AppMode.PrintUsage or AppMode.Diagnostics)
         {
             AttachParentConsole();
@@ -58,6 +64,7 @@ public static partial class Program
         ["--demo"] => AppMode.Demo,
         ["--print-usage"] or ["--print-usage", "--force"] => AppMode.PrintUsage,
         ["--diagnostics"] => AppMode.Diagnostics,
+        ["--dev-host-test", ..] when DevHostTest.TryParseArgs(args, out _, out _) => AppMode.DevHostTest,
         _ => null,
     };
 

@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using ClaudePetryk.Infrastructure;
+using ClaudePetryk.Taskbar;
 using ClaudePetryk.Usage;
 
 namespace ClaudePetryk;
@@ -117,7 +118,7 @@ public static class ConsoleCommands
         return view.HasData ? 0 : 2;
     }
 
-    /// <summary>Stub until phase 2: version and paths only.</summary>
+    /// <summary>Version, paths and the taskbar search; microphone checks come with phase 4.</summary>
     public static int Diagnostics(TextWriter output)
     {
         Write(output, $"""
@@ -126,7 +127,8 @@ public static class ConsoleCommands
             Settings: {AppPaths.SettingsFile} ({(File.Exists(AppPaths.SettingsFile) ? "exists" : "missing, defaults in use")})
             Data folder: {AppPaths.LocalDir}
             Status line cache: {AppPaths.StatusLineCacheFile} ({(File.Exists(AppPaths.StatusLineCacheFile) ? "exists" : "missing")})
-            Taskbar, DPI and microphone checks: not implemented yet.
+            {TaskbarDiagnostics.Describe()}
+            Microphone checks: not implemented yet.
             """);
         return 0;
     }
