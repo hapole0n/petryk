@@ -8,8 +8,9 @@ Removes ClaudePetryk for the current user. See docs/INSTALL.md.
    the Start menu, never through a junction or symbolic link. Anything else: it stops before changing anything.
 2. Stops ClaudePetryk running from the install folder (asks it to close, then Stop-Process).
 3. Removes the scheduled task and the HKCU Run value, when present.
-4. Puts Claude Code's statusLine back with restore-statusline.ps1 if it runs this install's tap. If that fails, the tap
-   stays (statusLine still needs it) and the reason is shown.
+4. Puts Claude Code's statusLine back with restore-statusline.ps1 if it runs this install's tap. If that fails while
+   settings.json still names the tap, or the status line record is damaged, the tap stays (statusLine may still need
+   it) and the reason is shown. If statusLine no longer runs the tap, the stale records are removed.
 5. Deletes the program folder and the Start menu shortcut.
 6. Asks whether to delete the settings (%APPDATA%\ClaudePetryk) and the data, logs, downloads and models
    (%LOCALAPPDATA%\ClaudePetryk); default No. -RemoveData / -KeepData answer without asking.
@@ -30,7 +31,7 @@ param(
     [switch]$KeepData,
     # Test only: as in install.ps1.
     [string]$InstallDir,
-    [string]$TaskName = 'ClaudePetryk',
+    [ValidatePattern('^[^*?\[\]]+$')][string]$TaskName = 'ClaudePetryk',
     [string]$ShortcutPath
 )
 $ErrorActionPreference = 'Stop'
@@ -68,23 +69,40 @@ elseif ($PSCmdlet.ShouldProcess("HKCU Run value '$TaskName'", 'Remove')) {
     Write-Step 'autostart' "removed the HKCU Run value '$TaskName'"
 }
 
-# 4. Claude Code's statusLine, before its tap goes away.
+# 4. Claude Code's statusLine, before its tap goes away. $recordStays: the status line record stays, and with it the data
+#    folder (it also holds the settings.json backups).
 $keepTap = $false
+$recordStays = $false
 $statusRecord = Join-Path $dataDir 'statusline_install.json'
 if (-not (Test-Path -LiteralPath $statusRecord)) {
     Write-Step 'statusline' 'tap not installed'
 } else {
-    $installedTap = ([IO.File]::ReadAllText($statusRecord) | ConvertFrom-Json).tap_command
-    if ($installedTap -ne $tap.Replace('\', '/')) {
-        Write-Step 'statusline' "statusLine runs $installedTap, not this install's tap; left alone"
+    $record = try { [IO.File]::ReadAllText($statusRecord) | ConvertFrom-Json } catch { $null }
+    if (-not $record.tap_command) {
+        $keepTap = $recordStays = $true
+        Write-Warning ("Cannot read $statusRecord, so Claude Code's statusLine cannot be put back; $tap and $dataDir stay. " +
+            "Fix ~/.claude/settings.json by hand (backups in $dataDir\backups), delete that file, then run this script again.")
+    } elseif ($record.tap_command -ne $tap.Replace('\', '/')) {
+        $recordStays = $true
+        Write-Step 'statusline' "statusLine runs $($record.tap_command), not this install's tap; left alone"
     } else {
         try {
             & (Join-Path $PSScriptRoot 'restore-statusline.ps1') -WhatIf:$WhatIfPreference
         } catch {
-            $keepTap = $true
-            Write-Warning ("Could not put Claude Code's statusLine back: $($_.Exception.Message) " +
-                "It still runs $tap, so that file stays: deleting it would break Claude Code's status line. " +
-                "Fix ~/.claude/settings.json (backups in $dataDir\backups), run scripts\restore-statusline.ps1, then this script again.")
+            $reason = $_.Exception.Message
+            # Read only. When settings.json cannot be read, assume it still runs the tap.
+            $namesTap = try { -not $record.settings_path -or ((Test-Path -LiteralPath $record.settings_path) -and [IO.File]::ReadAllText($record.settings_path) -match 'claudepetryk-tap') } catch { $true }
+            if ($namesTap) {
+                $keepTap = $recordStays = $true
+                Write-Warning ("Could not put Claude Code's statusLine back: $reason " +
+                    "settings.json still names claudepetryk-tap, so $tap and $dataDir stay: deleting the tap would break Claude Code's status line. " +
+                    "Fix ~/.claude/settings.json (backups in $dataDir\backups), run scripts\restore-statusline.ps1, then this script again.")
+            } else {
+                Write-Warning "Could not put Claude Code's statusLine back: $reason It no longer runs the tap, so there is nothing to put back; removing the stale status line records."
+                foreach ($p in $statusRecord, (Join-Path $dataDir 'statusline_tap.json')) {
+                    if ((Test-Path -LiteralPath $p) -and $PSCmdlet.ShouldProcess($p, 'Delete')) { [void](Remove-GuardedPath $p) }
+                }
+            }
         }
     }
 }
@@ -121,7 +139,7 @@ if (-not $RemoveData -and -not $KeepData) {
 if ($remove) {
     foreach ($dir in $settingsDir, $dataDir) {
         if (-not (Test-Path -LiteralPath $dir)) { Write-Step 'data' "$dir not found" }
-        elseif ($dir -eq $dataDir -and (Test-Path -LiteralPath $statusRecord) -and -not $WhatIfPreference) {
+        elseif ($dir -eq $dataDir -and $recordStays) {
             Write-Warning "Keeping $dataDir`: it holds the status line install record and the settings.json backups that restore-statusline.ps1 needs."
         }
         elseif ($PSCmdlet.ShouldProcess($dir, 'Delete')) { [void](Remove-GuardedPath $dir); Write-Step 'data' "deleted $dir" }

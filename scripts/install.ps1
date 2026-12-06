@@ -7,14 +7,15 @@ Builds ClaudePetryk and installs it for the current user, without admin rights. 
    -SkipTests), publishes the app (self-contained single file) to artifacts\app. -SkipBuild uses what is there.
 2. Stops a running ClaudePetryk: asks it to close, then Stop-Process, and waits until it has exited.
 3. Copies ClaudePetryk.exe and claudepetryk-tap.exe to %LOCALAPPDATA%\Programs\ClaudePetryk (temp name, then replace).
-4. Checks the speech models in %LOCALAPPDATA%\ClaudePetryk\models against models\manifest.json (written on the first good
-   check). A missing or modified required model is downloaded only from its official URL (docs/THIRD_PARTY.md); the
-   archive's SHA-256 is checked before it is extracted. Other models are never deleted.
-5. Autostart: a Task Scheduler logon task for this user; if Windows refuses it, the HKCU Run value instead.
+4. Checks every required file of the speech models in %LOCALAPPDATA%\ClaudePetryk\models against its pinned SHA-256
+   (install-common.ps1). A missing or modified required model is downloaded only from its official URL
+   (docs/THIRD_PARTY.md); the archive's SHA-256 is checked before it is extracted. Other models are never deleted.
+5. Autostart: a Task Scheduler logon task for this user; if Windows refuses it, the HKCU Run value instead. Autostart
+   that the user turned off stays off.
 6. Start menu shortcut.
 7. Status line tap: only reported (installed by Phase 1); with -InstallStatuslineTap it is set up when missing.
 8. Starts the app (unless -NoStart) and checks that it keeps running.
-9. Writes %LOCALAPPDATA%\ClaudePetryk\install.json.
+9. Writes %LOCALAPPDATA%\ClaudePetryk\install.json. Exit code 2 when the app did not keep running.
 Running it again updates the install in place.
 
 .EXAMPLE
@@ -34,8 +35,8 @@ param(
     [switch]$InstallStatuslineTap,
     # Test only: another install folder (then only ClaudePetryk processes running from it are stopped).
     [string]$InstallDir,
-    # Test only: name of the scheduled task and of the HKCU Run value.
-    [string]$TaskName = 'ClaudePetryk',
+    # Test only: name of the scheduled task and of the HKCU Run value. No wildcards: the task cmdlets would expand them.
+    [ValidatePattern('^[^*?\[\]]+$')][string]$TaskName = 'ClaudePetryk',
     # Test only: another shortcut path.
     [string]$ShortcutPath,
     # Test only: no autostart.
@@ -59,6 +60,10 @@ $InstallDir = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\')
 $exe = Join-Path $InstallDir 'ClaudePetryk.exe'
 $tap = Join-Path $InstallDir 'claudepetryk-tap.exe'
 $dataDir = Get-DataDir
+# install-statusline-tap.ps1 edits the real ~/.claude/settings.json: never point it at a test install that goes away.
+if ($InstallStatuslineTap -and ((Get-UserFolder LOCALAPPDATA) -ne [Environment]::GetFolderPath('LocalApplicationData') -or $InstallDir -ne (Get-DefaultInstallDir))) {
+    throw '-InstallStatuslineTap works only for the real install: the default install folder, %LOCALAPPDATA% not redirected.'
+}
 
 function Write-Step([string]$Name, [string]$Text) { Write-Host ('{0,-11} {1}' -f "${Name}:", $Text) }
 
@@ -81,7 +86,7 @@ if ($SkipBuild) {
     $builds = @(
         , @('publish', (Join-Path $repo 'src\ClaudePetryk.Tap'), '-c', 'Release', '-r', 'win-x64', '-o', (Split-Path $tapArtifact))
         if (-not $SkipTests) { , @('test', (Join-Path $repo 'ClaudePetryk.slnx')) }
-        # Compression is left to the csproj (EnableCompressionInSingleFile).
+        # Uncompressed on purpose (no EnableCompressionInSingleFile): docs/ACCEPTANCE.md finding 3 (memory).
         , @('publish', (Join-Path $repo 'src\ClaudePetryk'), '-c', 'Release', '-r', 'win-x64', '--self-contained',
             '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-o', (Split-Path $appArtifact))
     )
@@ -91,6 +96,12 @@ if ($SkipBuild) {
 }
 foreach ($file in $appArtifact, $tapArtifact) {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf) -and -not $WhatIfPreference) { throw "$file is missing: run without -SkipBuild." }
+}
+# Only the exe is installed, so anything else the publish left next to it (a native DLL or content file that is not
+# bundled) would be missing from the installed app.
+$extra = @(Get-ChildItem -LiteralPath (Split-Path $appArtifact) -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin 'ClaudePetryk.exe', 'ClaudePetryk.pdb' })
+if ($extra) {
+    throw "$(Split-Path $appArtifact) holds more than ClaudePetryk.exe: $($extra.Name -join ', '). The installer copies only the exe. Bundle them into the single file, or delete the folder if they are left over from an older publish, then run without -SkipBuild."
 }
 
 # 2. Stop the running app (before anything is replaced).
@@ -103,6 +114,8 @@ foreach ($process in Get-ClaudePetrykProcess $InstallDir -AnyPath:$stopAnyPath) 
 # 3. Program files.
 foreach ($pair in @(@($appArtifact, $exe), @($tapArtifact, $tap))) {
     $source, $target = $pair
+    # Left by an earlier run (the old tap was still running); Copy-FileSafely only cleans up when it copies.
+    Remove-Item -LiteralPath "$target.old", "$target.new" -Force -ErrorAction SilentlyContinue
     if (-not (Test-Path -LiteralPath $source)) { Write-Step 'copy' "$target (from the build above)"; continue }
     if ((Test-Path -LiteralPath $target) -and (Get-Sha256 $source) -eq (Get-Sha256 $target)) { Write-Step 'copy' "$target is up to date"; continue }
     if ($PSCmdlet.ShouldProcess($target, "Copy $source")) {
@@ -112,15 +125,11 @@ foreach ($pair in @(@($appArtifact, $exe), @($tapArtifact, $tap))) {
     }
 }
 
-# 4. Speech models. A model gets manifest entries only once all its files are there and match.
+# 4. Speech models: every required file must be there with its pinned SHA-256.
 $modelsDir = Join-Path $dataDir 'models'
-$manifestPath = Join-Path $modelsDir 'manifest.json'
-$manifest = Read-ModelManifest $manifestPath
-$manifestChanged = $false
 $modelsOk = $true
 foreach ($spec in $script:ModelSpecs) {
-    $check = Test-ModelFiles $spec $modelsDir $manifest
-    $problems = @($check.Missing | ForEach-Object { "missing $_" }) + @($check.Modified | ForEach-Object { "modified $_" })
+    $problems = @(Test-ModelFiles $spec $modelsDir)
     $failure = $null
     if ($problems -and -not $spec.Optional -and -not $ModelsReportOnly -and
         $PSCmdlet.ShouldProcess($spec.Name, "Download $($spec.Url) unless cached, check its SHA-256, extract into $modelsDir")) {
@@ -128,47 +137,47 @@ foreach ($spec in $script:ModelSpecs) {
             $archive = Get-ModelArchive $spec (Join-Path $dataDir 'downloads')
             Write-Step 'model' "installing $($spec.Name) from $archive"
             Install-ModelArchive $spec $archive $modelsDir
-            # Fresh from a verified archive: these hashes are the reference now.
-            $check = Test-ModelFiles $spec $modelsDir @{}
-            $problems = @($check.Missing | ForEach-Object { "still missing $_" })
+            $problems = @(Test-ModelFiles $spec $modelsDir | ForEach-Object { "still $_" })
         } catch {
             $failure = "could not install: $($_.Exception.Message)"
         }
     }
-    if (-not $problems) {
-        foreach ($key in $check.Hashes.Keys) {
-            if ($manifest[$key] -ne $check.Hashes[$key]) { $manifest[$key] = $check.Hashes[$key]; $manifestChanged = $true }
-        }
-    }
     $state = if ($failure) { $failure }
         elseif (-not $problems) { 'ok' }
-        elseif ($check.Missing.Count -eq $spec.Files.Count) { 'not installed' + $(if ($spec.Optional) { ' (optional)' }) }
+        elseif (@($problems -like 'missing *').Count -eq $spec.Files.Count) { 'not installed' + $(if ($spec.Optional) { ' (optional)' }) }
         else { $problems -join '; ' }
     if ($problems -and -not $spec.Optional) { $modelsOk = $false }
     Write-Step 'model' "$($spec.Name): $state"
 }
-if ($manifestChanged -and -not $ModelsReportOnly -and $PSCmdlet.ShouldProcess($manifestPath, 'Write the model manifest')) {
-    Write-ModelManifest $manifestPath $manifest
-}
 if (-not $modelsOk) { Write-Warning "Some speech models are missing or modified (see 'model:' above); the widget works, the wake word does not." }
 
-# 5. Autostart.
+# 5. Autostart. If the user turned it off (the task disabled, or the old Run value switched off in Task Manager), it stays
+#    off: Register-ScheduledTask -Force would enable the task again.
 $user = "$env:USERDOMAIN\$env:USERNAME"
 $autostart = 'none'
+$autostartOff = $false
 if ($NoAutostart) {
     Write-Step 'autostart' 'skipped (-NoAutostart)'
 } elseif ($PSCmdlet.ShouldProcess($TaskName, "Register the logon task for $user (the HKCU Run value if Task Scheduler refuses)")) {
+    $autostartOff = "$((Get-ClaudePetrykTask $TaskName).State)" -eq 'Disabled' -or (Test-RunValueDisabled $TaskName)
     try {
         Register-ClaudePetrykTask $TaskName $exe
         $autostart = 'task'
-        if (Remove-RunValue $TaskName) { Write-Step 'autostart' "removed the old HKCU Run value '$TaskName'" }
-        Write-Step 'autostart' "Task Scheduler task \$TaskName (at logon of $user, 10 s delay)"
     } catch {
         Write-Warning "Task Scheduler refused the logon task: $($_.Exception.Message) Using the HKCU Run key instead."
         Set-RunValue $TaskName $exe
         $autostart = 'run'
+        $autostartOff = Test-RunValueDisabled $TaskName
         Write-Step 'autostart' "HKCU\Software\Microsoft\Windows\CurrentVersion\Run value '$TaskName'"
-        if (Test-RunValueDisabled $TaskName) { Write-Warning "'$TaskName' is turned off in Task Manager > Startup apps; turn it on there or it will not start at logon." }
+        if ($autostartOff) { Write-Warning "'$TaskName' is turned off in Task Manager > Startup apps; turn it on there or it will not start at logon." }
+    }
+    if ($autostart -eq 'task') {
+        if (Remove-RunValue $TaskName) { Write-Step 'autostart' "removed the old HKCU Run value '$TaskName'" }
+        if ($autostartOff) {
+            [void](Disable-ScheduledTask -TaskName $TaskName -TaskPath '\')
+            Write-Warning "Autostart was turned off, so the task \$TaskName stays disabled. To turn it on: Enable-ScheduledTask -TaskName $TaskName"
+        }
+        Write-Step 'autostart' "Task Scheduler task \$TaskName (at logon of $user, 10 s delay$(if ($autostartOff) { '; disabled' }))"
     }
 }
 
@@ -188,10 +197,15 @@ if ($PSCmdlet.ShouldProcess($ShortcutPath, "Create a shortcut to $exe")) {
 $statusRecord = Join-Path $dataDir 'statusline_install.json'
 $tapCommand = $tap.Replace('\', '/')
 if (Test-Path -LiteralPath $statusRecord) {
-    $installedTap = ([IO.File]::ReadAllText($statusRecord) | ConvertFrom-Json).tap_command
-    $statusline = 'installed'
-    Write-Step 'statusline' "tap installed ($installedTap); settings.json left as it is"
-    if ($installedTap -ne $tapCommand) { Write-Warning "statusLine runs $installedTap, not this install's tap $tapCommand." }
+    $installedTap = try { ([IO.File]::ReadAllText($statusRecord) | ConvertFrom-Json).tap_command } catch { $null }
+    if (-not $installedTap) {
+        $statusline = 'damaged record'
+        Write-Warning "Cannot read $statusRecord; settings.json left as it is. restore-statusline.ps1 and uninstall.ps1 need that record: fix ~/.claude/settings.json by hand (backups in $dataDir\backups), then delete it."
+    } else {
+        $statusline = 'installed'
+        Write-Step 'statusline' "tap installed ($installedTap); settings.json left as it is"
+        if ($installedTap -ne $tapCommand) { Write-Warning "statusLine runs $installedTap, not this install's tap $tapCommand." }
+    }
 } elseif ($InstallStatuslineTap) {
     $statusline = 'installed'
     if ($WhatIfPreference) { Write-Step 'statusline' "would run install-statusline-tap.ps1 -TapPath $tap" }
@@ -204,18 +218,23 @@ if (Test-Path -LiteralPath $statusRecord) {
     Write-Step 'statusline' 'tap not installed; ~/.claude left alone (add -InstallStatuslineTap to set it up)'
 }
 
-# 8. Start. Through Task Scheduler when possible: the app then runs outside this shell's process tree.
+# 8. Start. Through Task Scheduler when possible: the app then runs outside this shell's process tree. A disabled task
+#    cannot be started.
+$started = $false
+$startFailed = $false
 if ($NoStart) {
     Write-Step 'start' 'skipped (-NoStart)'
 } elseif ($PSCmdlet.ShouldProcess($exe, 'Start ClaudePetryk')) {
-    if ($autostart -eq 'task') { Start-ScheduledTask -TaskName $TaskName -TaskPath '\' } else { Start-Process -FilePath $exe -WorkingDirectory $InstallDir }
+    if ($autostart -eq 'task' -and -not $autostartOff) { Start-ScheduledTask -TaskName $TaskName -TaskPath '\' } else { Start-Process -FilePath $exe -WorkingDirectory $InstallDir }
     $running = @()
     for ($deadline = (Get-Date).AddSeconds(20); -not $running -and (Get-Date) -lt $deadline; ) { Start-Sleep -Milliseconds 500; $running = Get-ClaudePetrykProcess $InstallDir }
     # A second instance exits within a second (single-instance mutex), so look again a little later.
     if ($running) { Start-Sleep -Seconds 3; $running = Get-ClaudePetrykProcess $InstallDir }
     if ($running) {
+        $started = $true
         Write-Step 'start' "running, PID $($running[0].Id)"
     } else {
+        $startFailed = $true
         $others = @(Get-ClaudePetrykProcess $InstallDir -AnyPath | ForEach-Object { "PID $($_.Id) $($_.Path)" })
         Write-Warning ("ClaudePetryk did not keep running. " + $(if ($others) { "Another instance holds the single-instance lock: $($others -join ', ')." } else { "See $dataDir\logs." }))
     }
@@ -230,12 +249,14 @@ if ($PSCmdlet.ShouldProcess((Join-Path $dataDir 'install.json'), 'Write the inst
         install_dir    = $InstallDir
         exe            = $exe
         tap            = $tap
-        autostart      = [ordered]@{ kind = $autostart; name = $TaskName }
+        autostart      = [ordered]@{ kind = $autostart; name = $TaskName; enabled = $autostart -ne 'none' -and -not $autostartOff }
         shortcut       = $ShortcutPath
         models_ok      = $modelsOk
         statusline_tap = $statusline
+        started        = $started
     }
     [void](New-Item -ItemType Directory -Force -Path $dataDir)
     Write-TextAtomic (Join-Path $dataDir 'install.json') ($record | ConvertTo-Json)
     Write-Step 'record' (Join-Path $dataDir 'install.json')
 }
+if ($startFailed) { exit 2 }

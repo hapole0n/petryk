@@ -7,11 +7,16 @@ $script:StartupApprovedKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Ex
 
 # --- locations -------------------------------------------------------------------------------------------------------
 
+# %LOCALAPPDATA% or %APPDATA%, but only when it is the known folder the app itself uses (AppPaths: Environment.GetFolderPath),
+# or a folder inside the test root that tests\Test-InstallScripts.ps1 declares in %CLAUDEPETRYK_TEST_ROOT%. Any other value
+# would move every path, and every delete, somewhere unexpected.
 function Get-UserFolder([string]$Name) {
-    $value = [Environment]::GetEnvironmentVariable($Name)
-    # An empty or relative value would move every path, and every delete, somewhere unexpected.
-    if (-not $value -or -not [IO.Path]::IsPathRooted($value) -or $value.TrimEnd('\').Length -lt 4) { throw "%$Name% is not an absolute folder: '$value'" }
-    [IO.Path]::GetFullPath($value).TrimEnd('\')
+    $value = [string][Environment]::GetEnvironmentVariable($Name)
+    $known = [Environment]::GetFolderPath(@{ LOCALAPPDATA = 'LocalApplicationData'; APPDATA = 'ApplicationData' }[$Name])
+    $full = try { [IO.Path]::GetFullPath($value).TrimEnd('\') } catch { '' }
+    $testRoot = $env:CLAUDEPETRYK_TEST_ROOT
+    if ($full -and ($full -eq $known -or ($testRoot -and $full.StartsWith("$($testRoot.TrimEnd('\'))\", [StringComparison]::OrdinalIgnoreCase)))) { return $full }
+    throw "%$Name% is '$value', not the known folder $known."
 }
 function Get-DefaultInstallDir { Join-Path (Get-UserFolder LOCALAPPDATA) 'Programs\ClaudePetryk' }
 function Get-DataDir { Join-Path (Get-UserFolder LOCALAPPDATA) 'ClaudePetryk' }
@@ -154,6 +159,7 @@ function Copy-FileSafely([string]$Source, [string]$Destination) {
 
 # The logon task (docs/recon/misc.md 4): this user only, limited rights, 10 s after logon, also on battery, no 72 h time
 # limit, 3 restarts a minute apart, normal priority (the default 7 is below normal), one instance at a time.
+# Task Scheduler retries only a launch that fails, not an app that crashes later (docs/INSTALL.md, Known limits).
 function Register-ClaudePetrykTask([string]$Name, [string]$Exe) {
     $user = "$env:USERDOMAIN\$env:USERNAME"
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
@@ -206,69 +212,83 @@ function Remove-RunValue([string]$Name) {
 # --- speech models -----------------------------------------------------------------------------------------------------
 
 # The models the app loads (src/ClaudePetryk/Speech), with the official URLs and SHA-256 from docs/THIRD_PARTY.md.
-# Dir: the model's folder (or, for a single file, its folder) under models\; Files: what must be there, relative to Dir;
-# Cache: the folder under %LOCALAPPDATA%\ClaudePetryk\downloads\ that keeps the archive. Optional models are checked
-# when present, never downloaded. Vosk files: what Vosk's model loader reads.
-$script:VoskFiles = @('am/final.mdl', 'conf/mfcc.conf', 'conf/model.conf', 'graph/disambig_tid.int', 'graph/Gr.fst', 'graph/HCLr.fst',
-    'graph/phones/word_boundary.int', 'ivector/final.dubm', 'ivector/final.ie', 'ivector/final.mat', 'ivector/global_cmvn.stats',
-    'ivector/online_cmvn.conf', 'ivector/splice.conf')
+# Dir: the model's folder (or, for a single file, its folder) under models\; Files: what must be there, relative to Dir,
+# with its SHA-256 in that archive (pinned, so a damaged or half-extracted file is never taken for good); Cache: the folder
+# under %LOCALAPPDATA%\ClaudePetryk\downloads\ that keeps the archive. Optional models are checked when present, never
+# downloaded. Vosk files: what Vosk's model loader reads.
 $script:ModelSpecs = @(
     [pscustomobject]@{
         Name = 'sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01'; Optional = $false
         Url = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2'
         Sha256 = 'f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a'
         Cache = 'sherpa-kws-gigaspeech-3.3M-2024-01-01'; Dir = 'sherpa/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01'
-        Files = @('encoder-epoch-12-avg-2-chunk-16-left-64.onnx', 'decoder-epoch-12-avg-2-chunk-16-left-64.onnx',
-            'joiner-epoch-12-avg-2-chunk-16-left-64.onnx', 'tokens.txt')
+        Files = [ordered]@{
+            'encoder-epoch-12-avg-2-chunk-16-left-64.onnx' = '063fbc1aeae8a9b574607a331a00e60371846ef9eaa3c1d9ea48176665dfc693'
+            'decoder-epoch-12-avg-2-chunk-16-left-64.onnx' = 'f61ebd3eed3773a44d088d53dfae92dbb6aec4839f4dcaee2d402414741663a3'
+            'joiner-epoch-12-avg-2-chunk-16-left-64.onnx'  = '0d7a37e749d8055223029318d6ffae82db1dae2d315d0892a68ba5dad17c1d2d'
+            'tokens.txt'                                   = 'fd2ded4050a55d2b1578870ba8697d02371980217806b7558bd0a5cc60f3ba53'
+        }
     }
     [pscustomobject]@{
         Name = 'silero_vad.onnx'; Optional = $false
         Url = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx'
         Sha256 = '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6'
-        Cache = 'sherpa-silero-vad'; Dir = 'sherpa'; Files = @('silero_vad.onnx')
+        Cache = 'sherpa-silero-vad'; Dir = 'sherpa'
+        Files = [ordered]@{ 'silero_vad.onnx' = '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6' }
     }
     [pscustomobject]@{
         Name = 'vosk-model-small-uk-v3-nano'; Optional = $false
         Url = 'https://alphacephei.com/vosk/models/vosk-model-small-uk-v3-nano.zip'
         Sha256 = 'd6b50be0a2d20f891720f3a83c98290bb2d396fd666142dbf716e8ad302f8233'
-        Cache = 'vosk-model-small-uk-v3-nano'; Dir = 'vosk/vosk-model-small-uk-v3-nano'; Files = $script:VoskFiles + 'graph/words.txt'
+        Cache = 'vosk-model-small-uk-v3-nano'; Dir = 'vosk/vosk-model-small-uk-v3-nano'
+        Files = [ordered]@{
+            'am/final.mdl'                   = '13300029ec57992bb0c0b25063e2103823329b0e00260e07b1a67f444c0ef6ba'
+            'conf/mfcc.conf'                 = '274d4d8ff33c5783a5ff208ba82e8b6216e95854fa881cc2579945e9fd25f24f'
+            'conf/model.conf'                = 'facb8b258fea4707b755b4a314bd91e22615180c668c4d494415bf6930a18b0e'
+            'graph/disambig_tid.int'         = '4926dd4cac3f27c5cf6ef42eebd16f810a6974e1e129b42a57fba50fde06fd25'
+            'graph/Gr.fst'                   = '4c49a19a41631437c236e2ff52e1195a08df3771b331fb2cd6e73dc446e1c251'
+            'graph/HCLr.fst'                 = '3f4e05603f9015b80b70fc54e071795c89e55757c8f3e41393e774b27b89a60b'
+            'graph/phones/word_boundary.int' = '2620db276caf34cd951c71c98c2ae79b3b10264705ab80e83a987694e6f40cfb'
+            'graph/words.txt'                = 'd13a86b3cd4ad14ef2851761a250ff25d9b9a002eaf84379ae68b4566bf298b2'
+            'ivector/final.dubm'             = 'dab6cddaf21611816343ce130bdd3060b1a461388e8f9dda47fbc3deff14e3a3'
+            'ivector/final.ie'               = '7dccf49ea02201593d2e52797a94555aef4456902c7d96ea2513fb079005fb7b'
+            'ivector/final.mat'              = '92b3af4ae0e077041492a2f1bea51e20b5cb71e3d30d445af74fe050e301824b'
+            'ivector/global_cmvn.stats'      = 'bf866d4721dce0db6aaa028438c489255c423dcab468a3c5cf8060462a3676b7'
+            'ivector/online_cmvn.conf'       = 'a2f3571754b64297cb7efb2e7ca3df61995c5a45fcbb97188f90613552bb2dfe'
+            'ivector/splice.conf'            = '9f0c5f7c82d18eaf25d8bce470efa9f7741f88411fe428774bc0a9bb69a24756'
+        }
     }
     [pscustomobject]@{
         Name = 'vosk-model-small-ru-0.22'; Optional = $true
         Url = 'https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip'
         Sha256 = '961d5ff98a17f4aa6de69864d0aa71fa5bac682301d2b5d17a3f24c5c99a46d4'
-        Cache = 'vosk-model-small-ru-0.22'; Dir = 'vosk/vosk-model-small-ru-0.22'; Files = $script:VoskFiles
+        Cache = 'vosk-model-small-ru-0.22'; Dir = 'vosk/vosk-model-small-ru-0.22'
+        Files = [ordered]@{
+            'am/final.mdl'                   = '36d67b53dc90d96ea48097f9e17e7c5937689ad76cb8bed25091317bbaf25919'
+            'conf/mfcc.conf'                 = '1e2228006d01d805ad1c267fee9f79709ca87ac51bd82b0e3f5c69ba543f0fc4'
+            'conf/model.conf'                = 'dd7178da0e99fdbe489816c1e9702c3daa28e02accacc2993e0becb7af33b80c'
+            'graph/disambig_tid.int'         = 'c3af3dbc5eb301c4b282480d785c04b1642a8db83210a12332e9790e50146fd2'
+            'graph/Gr.fst'                   = '189b4f67c69eb34b9d8b47b12f184665e5445667ca5264579b61c6b9eb2cef1e'
+            'graph/HCLr.fst'                 = '0b096f4676f306aa3e60d2244ef1e24c5c699b8794acf3c3946b59bcc9dca831'
+            'graph/phones/word_boundary.int' = '23081404fe1cc7338c013a4beec133637147d60472c06ab64ff88ee3d028a7b5'
+            'ivector/final.dubm'             = '7dffe22bd992d7274fba925632bded4756d82dfd9b962d3c703110251fdf35b8'
+            'ivector/final.ie'               = '94f2558d00fe199ac01409281352eb16707ec075baaf9cc0d7b53011583cfa0e'
+            'ivector/final.mat'              = '956577d396b636fe359b4321f10df5ed6a76bdfdec366b4a2b7d3242e524f04f'
+            'ivector/global_cmvn.stats'      = 'c600cbf4acfbfac99d587040d48dc31129cd635b112ff15bfa2e9d3b0cece1f8'
+            'ivector/online_cmvn.conf'       = 'a2f3571754b64297cb7efb2e7ca3df61995c5a45fcbb97188f90613552bb2dfe'
+            'ivector/splice.conf'            = '9f0c5f7c82d18eaf25d8bce470efa9f7741f88411fe428774bc0a9bb69a24756'
+        }
     }
 )
 
-# models\manifest.json maps "<Dir>/<file>" to its SHA-256.
-function Read-ModelManifest([string]$Path) {
-    $map = @{}
-    if (Test-Path -LiteralPath $Path) {
-        try { $json = [IO.File]::ReadAllText($Path) | ConvertFrom-Json } catch { Write-Warning "Ignoring unreadable $Path`: $($_.Exception.Message)"; return $map }
-        foreach ($p in $json.files.PSObject.Properties) { $map[$p.Name] = [string]$p.Value }
-    }
-    $map
-}
-
-function Write-ModelManifest([string]$Path, [hashtable]$Map) {
-    $files = [ordered]@{}
-    foreach ($key in $Map.Keys | Sort-Object) { $files[$key] = $Map[$key] }
-    [void](New-Item -ItemType Directory -Force -Path (Split-Path $Path))
-    Write-TextAtomic $Path ([ordered]@{ schema = 1; updated_at = (Get-Date).ToUniversalTime().ToString('o'); files = $files } | ConvertTo-Json)
-}
-
-# Missing files, files whose SHA-256 differs from the manifest, and the SHA-256 of every file that is there.
-function Test-ModelFiles($Spec, [string]$ModelsDir, [hashtable]$Manifest) {
-    $result = [pscustomobject]@{ Missing = @(); Modified = @(); Hashes = @{} }
-    foreach ($file in $Spec.Files) {
+# "missing <Dir>/<file>" and "modified <Dir>/<file>" (SHA-256 not the pinned one), in the order of $Spec.Files.
+function Test-ModelFiles($Spec, [string]$ModelsDir) {
+    foreach ($file in $Spec.Files.Keys) {
         $key = "$($Spec.Dir)/$file"
         $path = Join-Path $ModelsDir $key
-        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { $result.Missing += $key; continue }
-        $result.Hashes[$key] = Get-Sha256 $path
-        if ($Manifest.ContainsKey($key) -and $Manifest[$key] -ne $result.Hashes[$key]) { $result.Modified += $key }
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { "missing $key" }
+        elseif ((Get-Sha256 $path) -ne $Spec.Files[$file]) { "modified $key" }
     }
-    $result
 }
 
 # The archive from its cache folder, else downloaded from $Spec.Url (and nowhere else) to a ".partial" file that is kept
@@ -333,7 +353,7 @@ function Install-ModelArchive($Spec, [string]$Archive, [string]$ModelsDir) {
     if ($Archive -notmatch '\.(zip|tar\.bz2)$') {
         $dir = Join-Path $ModelsDir $Spec.Dir
         [void](New-Item -ItemType Directory -Force -Path $dir)
-        Copy-Item -LiteralPath $Archive -Destination (Join-Path $dir $Spec.Files[0]) -Force
+        Copy-Item -LiteralPath $Archive -Destination (Join-Path $dir @($Spec.Files.Keys)[0]) -Force
         return
     }
     $into = Join-Path $ModelsDir (Split-Path $Spec.Dir)
