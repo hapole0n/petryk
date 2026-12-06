@@ -1,0 +1,15 @@
+{"type":"file","file":"<scratch>\\wav\\variants\\A_noise_00.00.wav","dur":3.719,"detections":[],"events":[],"finger":[]}
+{"type":"file","file":"<scratch>\\wav\\variants\\A_noise_00.08.wav","dur":3.799,"detections":[{"src":"kws","kw":"PATRICK","t":1.44,"thr":0.3}],"events":[{"t":1.44,"src":"kws","kw":"PATRICK"}],"finger":[[1.44,4.44]]}
+{"type":"file","file":"<scratch>\\wav\\variants\\A_noise_00.16.wav","dur":3.879,"detections":[{"src":"kws","kw":"PATRICK","t":1.44,"thr":0.3}],"events":[{"t":1.44,"src":"kws","kw":"PATRICK"}],"finger":[[1.44,4.44]]}
+{"type":"file","file":"<scratch>\\wav\\variants\\A_noise_00.24.wav","dur":3.959,"detections":[],"events":[],"finger":[]}
+{"type":"file","file":"<scratch>\\wav\\variants\\A_noise_01.00.wav","dur":4.719,"detections":[],"events":[],"finger":[]}
+{"type":"file","file":"<scratch>\\wav\\variants\\A_noise_06.00.wav","dur":9.719,"detections":[],"events":[],"finger":[]}
+{"type":"file","file":"<scratch>\\wav\\variants\\A_noise_06.08.wav","dur":9.799,"detections":[],"events":[],"finger":[]}
+{"type":"file","file":"<scratch>\\wav\\variants\\A_zero_00.00.wav","dur":3.719,"detections":[{"src":"kws","kw":"PATRICK","t":1.44,"thr":0.3}],"events":[{"t":1.44,"src":"kws","kw":"PATRICK"}],"finger":[[1.44,4.44]]}
+{"type":"file","file":"<scratch>\\wav\\variants\\A_zero_00.08.wav","dur":3.799,"detections":[{"src":"kws","kw":"PATRICK","t":1.44,"thr":0.3}],"events":[{"t":1.44,"src":"kws","kw":"PATRICK"}],"finger":[[1.44,4.44]]}
+{"type":"file","file":"<scratch>\\wav\\variants\\A_zero_00.16.wav","dur":3.879,"detections":[{"src":"kws","kw":"PATRICK","t":1.44,"thr":0.3}],"events":[{"t":1.44,"src":"kws","kw":"PATRICK"}],"finger":[[1.44,4.48]]}
+{"type":"file","file":"<scratch>\\wav\\variants\\A_zero_00.24.wav","dur":3.959,"detections":[{"src":"kws","kw":"PATRICK","t":1.76,"thr":0.3}],"events":[{"t":1.76,"src":"kws","kw":"PATRICK"}],"finger":[[1.76,4.76]]}
+{"type":"file","file":"<scratch>\\wav\\variants\\A_zero_01.00.wav","dur":4.719,"detections":[],"events":[],"finger":[]}
+{"type":"file","file":"<scratch>\\wav\\variants\\A_zero_06.00.wav","dur":9.719,"detections":[],"events":[],"finger":[]}
+{"type":"file","file":"<scratch>\\wav\\variants\\A_zero_06.08.wav","dur":9.799,"detections":[],"events":[],"finger":[]}
+{"type":"summary","files":14,"sensitivity":5,"kwsThreshold":0.3,"vosk":"vosk-model-small-uk-v3-nano-beam10","realtime":false,"audioS":79.19,"loadWallS":1.857,"loadCpuS":1.938,"procWallS":7.607,"procCpuS":7.656,"cpuMsPerAudioS":96.682,"cpuPctMachine":1.209,"rtf":0.096,"privateWsAfterLoadMb":240.473,"privateWsMaxMb":261.938,"privateWsEndMb":261.945,"peakWorkingSetMb":311.953,"peakPrivateMb":1306.098,"allocBytesPerAudioS":274.478,"droppedSamples":0,"detections":6,"events":6}

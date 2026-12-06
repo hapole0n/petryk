@@ -1,0 +1,100 @@
+Phase 4b, extra check: the 320 clean positives in ONE continuous stream (as the app hears the microphone) versus one
+fresh stream per clip (as the benchmark and --kws-file measure)
+
+Build: <scratch>\scripts\continuous.py build. The 320 clips of corpus\pos\clean in manifest order, each followed by 3.0 s
+of gap; 34.3 min in all. Two versions: gaps of digital silence ("zero"), and the same with uniform noise at -66 dBFS RMS
+added everywhere ("noise", a quiet room's floor).
+Run: ClaudePetryk.exe --kws-file <scratch>\wav\cont_zero.wav --json   (and cont_noise.wav), published exe 0.1.0+6c26e0e.
+Score: <scratch>\scripts\continuous.py score. A detection from any source counts for the clip whose span
+[clip start + kw_start - tol, clip end + 2.5 s] holds it (tol 0.1 s, 0.5 s for an estimated span, as bench_eval.py).
+"Fresh streams" = 4b_kws_pos_clean.jsonl (the step 1 run, identical to the benchmark).
+
+                 all               uk            pl            en            ru            clips hit by source
+fresh streams    74.1 % (237/320)  85.0 %        83.3 %        94.3 %        18.3 %        kws 158
+continuous zero  70.9 % (227/320)  85.0 % 85/100 73.3 % 66/90  92.9 % 65/70  18.3 % 11/60  kws 144, vosk 132, vosk-partial 132
+continuous noise 70.9 % (227/320)  87.0 % 87/100 72.2 % 65/90  87.1 % 61/70  23.3 % 14/60  kws 129, vosk 137, vosk-partial 143
+
+zero:  lost 17, gained 7 (pl lost 10, gained 1; en lost 2, gained 1; uk lost 4, gained 4; ru lost 1, gained 1)
+noise: lost 20, gained 10 (pl lost 10, gained 0; en lost 7, gained 2; uk lost 3, gained 5; ru lost 0, gained 3)
+
+Lost / gained clips, zero gaps:
+  lost clean/uk/b005_petrykom_end_uk_UA-ukrainian_tts-medium-mykyta_rt0.32.wav
+  lost clean/uk/b072_petryk_middle_uk_UA-tetiana-high_rt0.23.wav
+  lost clean/uk/b076_petryku_isolated_uk_UA-ukrainian_tts-medium-tetiana.wav
+  lost clean/uk/b085_petryka_begin_uk_UA-lada-medium.wav
+  lost clean/pl/b100_patryk_begin_pl_PL-mc_speech-medium_rt0.39.wav
+  lost clean/pl/b110_patryk_begin_sapi-pl_PL-paulina_rt0.24.wav
+  lost clean/pl/b129_patrykiem_end_pl_PL-gosia-medium_rt0.31.wav
+  lost clean/pl/b130_patryk_isolated_pl_PL-darkman-medium_rt0.18.wav
+  lost clean/pl/b136_patrykiem_middle_onecore-pl_PL-paulina_rt0.16.wav
+  lost clean/pl/b140_patryku_isolated_pl_PL-darkman-medium_rt0.21.wav
+  lost clean/pl/b151_patryku_isolated_pl_PL-bass-high.wav
+  lost clean/pl/b154_patryku_middle_pl_PL-darkman-medium_rt0.17.wav
+  lost clean/pl/b166_patryku_begin_onecore-pl_PL-adam_rt0.32.wav
+  lost clean/pl/b181_patrykiem_begin_onecore-pl_PL-paulina.wav
+  lost clean/en/b210_patrick_begin_en_GB-alan-medium_rt0.3.wav
+  lost clean/en/b240_patrick_isolated_onecore-en_US-david_rt0.18.wav
+  lost clean/ru/b262_petrik_middle_ru_RU-dmitri-medium.wav
+  gained clean/uk/b030_petryku_end_uk_UA-oleksa-high.wav
+  gained clean/uk/b031_petryk_begin_uk_UA-lada-medium.wav
+  gained clean/uk/b037_petrykom_middle_uk_UA-ukrainian_tts-medium-lada_rt0.22.wav
+  gained clean/uk/b062_petryk_begin_uk_UA-lada-x_low.wav
+  gained clean/pl/b182_patryku_end_pl_PL-bass-high_rt0.28.wav
+  gained clean/en/b192_patric_end_en_US-ryan-medium_rt0.27.wav
+  gained clean/ru/b284_petrik_begin_ru_RU-denis-medium.wav
+
+Lost / gained clips, -66 dBFS floor:
+  lost clean/uk/b005_petrykom_end_uk_UA-ukrainian_tts-medium-mykyta_rt0.32.wav
+  lost clean/uk/b060_petryku_end_uk_UA-oleksa-high_rt0.16.wav
+  lost clean/uk/b070_petryk_end_uk_UA-lada-x_low_rt0.23.wav
+  lost clean/pl/b100_patryk_begin_pl_PL-mc_speech-medium_rt0.39.wav
+  lost clean/pl/b110_patryk_begin_sapi-pl_PL-paulina_rt0.24.wav
+  lost clean/pl/b119_patryku_isolated_onecore-pl_PL-paulina_rt0.36.wav
+  lost clean/pl/b129_patrykiem_end_pl_PL-gosia-medium_rt0.31.wav
+  lost clean/pl/b130_patryk_isolated_pl_PL-darkman-medium_rt0.18.wav
+  lost clean/pl/b135_patryku_begin_onecore-pl_PL-adam_rt0.23.wav
+  lost clean/pl/b140_patryku_isolated_pl_PL-darkman-medium_rt0.21.wav
+  lost clean/pl/b151_patryku_isolated_pl_PL-bass-high.wav
+  lost clean/pl/b154_patryku_middle_pl_PL-darkman-medium_rt0.17.wav
+  lost clean/pl/b165_patryk_end_sapi-pl_PL-paulina_rt0.36.wav
+  lost clean/en/b210_patrick_begin_en_GB-alan-medium_rt0.3.wav
+  lost clean/en/b217_patrick_begin_sapi-en_US-zira_rt0.28.wav
+  lost clean/en/b218_patrick_isolated_en_GB-alan-medium_rt0.29.wav
+  lost clean/en/b231_patrick_middle_en_GB-alan-medium.wav
+  lost clean/en/b239_patrick_begin_en_GB-alan-medium_rt0.32.wav
+  lost clean/en/b240_patrick_isolated_onecore-en_US-david_rt0.18.wav
+  lost clean/en/b254_patrick_begin_en_US-libritts_r-medium-7095_rt0.38.wav
+  gained clean/uk/b030_petryku_end_uk_UA-oleksa-high.wav
+  gained clean/uk/b031_petryk_begin_uk_UA-lada-medium.wav
+  gained clean/uk/b040_petryku_begin_uk_UA-lada-x_low.wav
+  gained clean/uk/b054_petryka_begin_uk_UA-ukrainian_tts-medium-tetiana_rt0.24.wav
+  gained clean/uk/b056_petrykom_end_uk_UA-lada-x_low.wav
+  gained clean/en/b192_patric_end_en_US-ryan-medium_rt0.27.wav
+  gained clean/en/b213_patrick_end_en_US-ryan-medium_rt0.34.wav
+  gained clean/ru/b284_petrik_begin_ru_RU-denis-medium.wav
+  gained clean/ru/b289_petrik_end_ru_RU-dmitri-medium_rt0.3.wav
+  gained clean/ru/b307_petrik_middle_ru_RU-denis-medium.wav
+
+Lead-in tests (one fresh stream per file again; ClaudePetryk.exe --kws-file <folder> --json):
+
+  1. Clip A = clean/en/b223_patric_isolated_en_US-joe-medium.wav (found at 1.44 s as a file of its own), after a
+     lead-in of digital silence ("zero") or of -66 dBFS noise, the noise also added under the clip ("noise"):
+       lead-in s   0.00   0.08   0.16   0.24   1.00   6.00   6.08
+       zero        1.44   1.44   1.44   1.76   -      -      -
+       noise       -      1.44   1.44   -      -      -      -
+     (kws hit time after the lead-in; "-" = no detection from any source)
+  2. Eight isolated clips that the fresh streams find, each after 6 s of -66 dBFS noise (noise under the clip too):
+       b014 petryku uk (Vosk)    found (vosk-partial 7.38)     b196 Patrick en (KWS)   found (7.52)
+       b045 petryku uk (Vosk)    MISSED                        b204 Patrick en (KWS)   found (7.52)
+       b151 Patryku pl (KWS)     MISSED                        b218 Patrick en (KWS)   MISSED
+       b226 Patrick en (KWS)     found (7.52)                  b240 Patrick en (KWS)   found (7.52)
+     5 of 8, against 8 of 8 when each clip starts its own stream.
+
+Reading: the keyword spotter finds fewer clips in one long stream (158 -> 144 / 129); Vosk finds about as many or
+more. Polish relies mostly on the spotter and drops 10-11 points (10 lost against 1 and 0 gained; two-sided sign
+test p = 0.012 and 0.002). The lead-in tests show why the fresh-stream method flatters the spotter: the same clip that
+is found when it starts the stream is lost after 1-6 s of silence or quiet-room noise. docs/KWS_BENCHMARK.md 3.2 saw
+the same direction ("--lead-in 1.5": 195 -> 183 hits) but read it as "no cold-start effect". So the 74.1 % of the
+benchmark is about 3 points above what the app gets on a continuous microphone stream, about 10 points for Polish.
+Not verified here: the mechanism inside the spotter (stream state after a long quiet stretch, or the phase of its
+16-frame chunk grid, which a fresh stream always meets the same way).
