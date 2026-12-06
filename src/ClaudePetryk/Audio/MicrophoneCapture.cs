@@ -20,8 +20,14 @@ public interface IAudioSource : IDisposable
     event Action<MicState>? StateChanged;
     event SamplesHandler? Samples;
     void Start();
+
+    /// <summary>Stop listening until the next <see cref="Start"/>: nothing would hear the audio (the speech engine failed).</summary>
+    void Stop();
+
     void SetDisplayOn(bool on);
-    void Restart();
+
+    /// <param name="afterResume">After resume from sleep: skip it when the display-on event has just opened the stream.</param>
+    void Restart(bool afterResume = false);
 }
 
 /// <summary>
@@ -36,9 +42,15 @@ public sealed class MicrophoneCapture : IAudioSource
     public const int SampleRate = 16000;
     private const int BufferMs = 100; // WASAPI buffer; the engine signals every ~10 ms
 
-    /// <summary>Wait before the next attempt after 1, 2, ... failures in a row (a loss counts as the first); the last one repeats.</summary>
+    /// <summary>
+    /// Wait before the next attempt after 1, 2, ... failures in a row; the last one repeats. A loss counts as the first, or as
+    /// one more when the stream had been open less than <see cref="StableFor"/> (an endpoint that opens, then dies at once).
+    /// </summary>
     internal static readonly TimeSpan[] Backoff = [.. new[] { 1, 2, 5, 10, 30, 60 }.Select(s => TimeSpan.FromSeconds(s))];
     internal static readonly TimeSpan AccessDeniedRetry = TimeSpan.FromSeconds(60);
+    internal static readonly TimeSpan StableFor = TimeSpan.FromSeconds(30);
+    /// <summary>A resume restart is skipped when the stream opened this recently (the display came on first and opened it).</summary>
+    internal static readonly TimeSpan FreshOpen = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan RescanDelay = TimeSpan.FromMilliseconds(500);
 
     private const int E_ACCESSDENIED = unchecked((int)0x80070005), E_INVALIDARG = unchecked((int)0x80070057),
@@ -47,6 +59,7 @@ public sealed class MicrophoneCapture : IAudioSource
 
     private readonly Func<string?> _preferredDeviceId;
     private readonly Func<OpenResult>? _fakeOpen;
+    private readonly TimeProvider _time;
     private readonly ITimer _retry, _rescan;
     private readonly Lock _gate = new();
     private Task _tail = Task.CompletedTask;
@@ -60,6 +73,7 @@ public sealed class MicrophoneCapture : IAudioSource
     private string? _deviceId, _deviceName;
     private bool _started, _open, _lost, _displayOn = true;
     private int _failures, _sampleErrors;
+    private long _openedAt; // TimeProvider timestamp of the last successful open
 
     private MicState _state = new(null, false, MicProblem.None, null);
 
@@ -71,6 +85,7 @@ public sealed class MicrophoneCapture : IAudioSource
     {
         _preferredDeviceId = preferredDeviceId;
         _fakeOpen = fakeOpen;
+        _time = time;
         _retry = time.CreateTimer(_ => Post(Open), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _rescan = time.CreateTimer(_ => Post(Rescan), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
@@ -90,12 +105,23 @@ public sealed class MicrophoneCapture : IAudioSource
     {
         if (_started)
             return;
-        _started = true;
-        Subscribe();
+        (_started, _failures, _lost) = (true, 0, false);
+        if (_notifications is null) // kept across Stop
+            Subscribe();
         if (_displayOn)
             Open();
         else
             SetState(Paused());
+    });
+
+    public void Stop() => Post(() =>
+    {
+        if (!_started)
+            return;
+        _started = false;
+        _retry.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        Close();
+        SetState(new(_deviceName, false, MicProblem.None, null)); // "not started"
     });
 
     /// <summary>Off: stop and release the endpoint (the Windows microphone indicator goes off). On: listen again.</summary>
@@ -119,8 +145,10 @@ public sealed class MicrophoneCapture : IAudioSource
     private MicState Paused() => new(_deviceName, false, MicProblem.PausedDisplayOff, "released while the display is off");
 
     /// <summary>Close and open again, choosing the device anew: after resume from sleep or a settings change.</summary>
-    public void Restart() => Post(() =>
+    public void Restart(bool afterResume = false) => Post(() =>
     {
+        if (afterResume && _open && _time.GetElapsedTime(_openedAt) < FreshOpen)
+            return; // the display-on event of the same wake opened it a moment ago
         _failures = 0;
         Close();
         Open();
@@ -152,9 +180,10 @@ public sealed class MicrophoneCapture : IAudioSource
     {
         if (!_open || (recorder is not null && recorder != _recorder))
             return; // an older stream, or closed on purpose meanwhile
+        var stable = _time.GetElapsedTime(_openedAt) >= StableFor;
         Close();
-        (_lost, _failures) = (true, 1);
-        _retry.Change(Backoff[0], Timeout.InfiniteTimeSpan);
+        (_lost, _failures) = (true, stable ? 1 : _failures + 1); // dies right after each open: back off, not every second
+        _retry.Change(RetryDelay(MicProblem.DeviceLost, _failures), Timeout.InfiniteTimeSpan);
         SetState(new(_deviceName, false, MicProblem.DeviceLost, detail));
     });
 
@@ -187,7 +216,8 @@ public sealed class MicrophoneCapture : IAudioSource
         var r = _fakeOpen?.Invoke() ?? OpenDevice();
         if (r.Problem == MicProblem.None)
         {
-            (_open, _lost, _failures, _deviceName) = (true, false, 0, r.DeviceName);
+            // _failures stays: OnLost judges by how long the stream lived; Start, Restart and display on reset it
+            (_open, _lost, _deviceName, _openedAt) = (true, false, r.DeviceName, _time.GetTimestamp());
             SetState(new(r.DeviceName, true, MicProblem.None, null));
             return;
         }
@@ -213,6 +243,7 @@ public sealed class MicrophoneCapture : IAudioSource
         if (CaptureDevices.Resolve(CaptureDevices.ListActive(), _preferredDeviceId()) is { } want && want.Id != _deviceId)
         {
             Log.Info($"Microphone: switching to {want.Name}");
+            _failures = 0;
             Close();
             Open();
         }
@@ -224,7 +255,7 @@ public sealed class MicrophoneCapture : IAudioSource
             return;
         try
         {
-            _enumerator = new MMDeviceEnumerator();
+            _enumerator ??= new MMDeviceEnumerator();
             _notifications = _enumerator.CreateNotificationClient(useSynchronizationContext: false);
             // These come on the audio service's worker thread: only re-arm a timer there, never touch the audio stack.
             _notifications.DeviceAdded += (_, _) => RearmRescan();
@@ -326,17 +357,16 @@ public sealed class MicrophoneCapture : IAudioSource
 
     private void Deliver(ReadOnlySpan<byte> packet, SoftwareConverter? converter)
     {
-        var samples = converter is null ? MemoryMarshal.Cast<byte, float>(packet) : converter.Convert(packet);
-        if (samples.IsEmpty)
-            return;
         try
         {
-            Samples?.Invoke(samples);
+            var samples = converter is null ? MemoryMarshal.Cast<byte, float>(packet) : converter.Convert(packet);
+            if (!samples.IsEmpty)
+                Samples?.Invoke(samples);
         }
         catch (Exception e)
         {
-            if (Log.Sample(ref _sampleErrors)) // a consumer bug must not stop the capture thread
-                Log.Error($"Microphone: a samples handler failed (error {_sampleErrors})", e);
+            if (Log.Sample(ref _sampleErrors)) // a converter or consumer bug must not stop the capture thread
+                Log.Error($"Microphone: a packet could not be converted or handled (error {_sampleErrors})", e);
         }
     }
 

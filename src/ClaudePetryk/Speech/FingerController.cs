@@ -9,15 +9,16 @@ public sealed record FingerOptions(TimeSpan Hold, TimeSpan Max, TimeSpan Cooldow
 /// When the hare raises its finger: a word starts FINGER; it holds while the VAD hears speech and ends
 /// <see cref="FingerOptions.Hold"/> after the speech (or the word) stops, at the latest <see cref="FingerOptions.Max"/> after
 /// the last word; a repeated word extends both. Then words are ignored for <see cref="FingerOptions.Cooldown"/>. Speech alone
-/// never starts FINGER. Options are read on every call. No timers of its own: call <see cref="Tick"/> after the delay it
-/// returned. Not thread-safe: use it from one thread.
+/// never starts FINGER. Options are read on every call. Times are <see cref="TimeProvider.GetTimestamp"/> values, so a
+/// change of the wall clock moves no deadline. No timers of its own: call <see cref="Tick"/> after the delay it returned.
+/// Not thread-safe: use it from one thread.
 /// </summary>
 public sealed class FingerController(TimeProvider time, Func<FingerOptions> options)
 {
     private bool _speaking;
-    private DateTimeOffset _lastWord;
-    private DateTimeOffset _speechEnd = DateTimeOffset.MinValue;
-    private DateTimeOffset? _headSince; // when the last FINGER ended
+    private long _lastWord;
+    private long _speechEnd = long.MinValue;
+    private long? _headSince; // when the last FINGER ended
 
     public bool IsFinger { get; private set; }
 
@@ -26,9 +27,9 @@ public sealed class FingerController(TimeProvider time, Func<FingerOptions> opti
 
     public void OnWord()
     {
-        var now = time.GetUtcNow();
+        var now = time.GetTimestamp();
         Advance(now);
-        if (!IsFinger && _headSince is { } head && now < head + options().Cooldown)
+        if (!IsFinger && _headSince is { } head && time.GetElapsedTime(head, now) < options().Cooldown)
             return;
         _lastWord = now;
         if (!IsFinger)
@@ -37,7 +38,7 @@ public sealed class FingerController(TimeProvider time, Func<FingerOptions> opti
 
     public void OnSpeech(bool speaking)
     {
-        var now = time.GetUtcNow();
+        var now = time.GetTimestamp();
         Advance(now);
         if (_speaking && !speaking)
             _speechEnd = now;
@@ -47,23 +48,24 @@ public sealed class FingerController(TimeProvider time, Func<FingerOptions> opti
     /// <summary>Advances to now; returns the delay until FINGER may end, or null in HEAD (nothing to wait for).</summary>
     public TimeSpan? Tick()
     {
-        var now = time.GetUtcNow();
+        var now = time.GetTimestamp();
         Advance(now);
-        return IsFinger ? End() - now : null;
+        return IsFinger ? time.GetElapsedTime(now, End()) : null;
     }
 
-    private DateTimeOffset End()
+    private long End()
     {
         var o = options();
-        var cap = _lastWord + o.Max;
+        var cap = _lastWord + Ticks(o.Max);
         if (_speaking)
             return cap;
-        var hold = (_speechEnd > _lastWord ? _speechEnd : _lastWord) + o.Hold;
-        return hold < cap ? hold : cap;
+        return Math.Min(Math.Max(_speechEnd, _lastWord) + Ticks(o.Hold), cap);
     }
 
+    private long Ticks(TimeSpan span) => (long)Math.Round(span.TotalSeconds * time.TimestampFrequency);
+
     // A deadline that passed between calls ends FINGER at the deadline, so the cooldown does not depend on when Tick ran.
-    private void Advance(DateTimeOffset now)
+    private void Advance(long now)
     {
         if (!IsFinger || now < End())
             return;

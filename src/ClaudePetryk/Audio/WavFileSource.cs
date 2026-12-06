@@ -29,9 +29,11 @@ public sealed class WavFileSource(string path) : IAudioSource
         _thread.Start();
     }
 
+    public void Stop() { } // a developer tool: it keeps playing
+
     public void SetDisplayOn(bool on) { }
 
-    public void Restart() { }
+    public void Restart(bool afterResume = false) { }
 
     public void Dispose()
     {

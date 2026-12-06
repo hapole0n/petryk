@@ -1,24 +1,24 @@
 # Third-party notices
 
-`ClaudePetryk.exe` is published as one self-contained file. It contains the .NET runtime and WPF, the NuGet packages for the
-microphone and the speech engines, and their native DLLs. The speech models are separate files under
+`ClaudePetryk.exe` is published self-contained. The exe contains the .NET runtime and WPF and the NuGet packages for the
+microphone and the speech engines; their native DLLs ship next to it, in the same folder. The speech models are separate files under
 `%LOCALAPPDATA%\ClaudePetryk\models\` that the app reads at run time. This file gives the licence and the notice of each.
 Versions, download URLs and SHA-256 are in `docs/THIRD_PARTY.md`; the dev-only tools listed there (benchmark, TTS voices,
 sprite tooling, test packages) are not shipped. No source code of these projects is copied into this repository.
 
 | Component | Version | Where | Licence | Copyright |
 |---|---|---|---|---|
-| .NET runtime (`Microsoft.NETCore.App.Runtime.win-x64`) and WPF (`Microsoft.WindowsDesktop.App.Runtime.win-x64`) | 10.0.15 | inside the exe | MIT | .NET Foundation and Contributors |
+| .NET runtime (`Microsoft.NETCore.App.Runtime.win-x64`) and WPF (`Microsoft.WindowsDesktop.App.Runtime.win-x64`) | 10.0.15 | inside the exe; the WPF native `*_cor3.dll` next to it | MIT | .NET Foundation and Contributors |
 | NAudio (`NAudio.Wasapi`, `NAudio.Core`) | 3.3.0 | inside the exe | MIT | Mark Heath |
 | `System.Numerics.Tensors` (dependency of NAudio.Core) | 9.0.0 | inside the exe | MIT | .NET Foundation and Contributors |
-| sherpa-onnx (`sherpa-onnx.dll`, `sherpa-onnx-c-api.dll`, which contains kaldi-native-fbank) | 2.0.3 | inside the exe | Apache-2.0 | Xiaomi Corporation (package metadata) |
-| ONNX Runtime (`onnxruntime.dll`, from the sherpa-onnx runtime package) | 1.28.2 | inside the exe | MIT | Microsoft Corporation |
-| Vosk (`libvosk.dll`) | 0.3.38 | inside the exe | Apache-2.0 | Alpha Cephei Inc |
-| Kaldi, linked into `libvosk.dll` | as built into Vosk 0.3.38 | inside the exe | Apache-2.0 | the authors named in each source file |
-| OpenFst, linked into `libvosk.dll` | as built into Vosk 0.3.38 | inside the exe | Apache-2.0 | Google LLC |
-| OpenBLAS, linked into `libvosk.dll` | as built into Vosk 0.3.38 | inside the exe | BSD-3-Clause | The OpenBLAS Project |
-| GCC runtime (`libstdc++-6.dll`, `libgcc_s_seh-1.dll`, shipped with Vosk) | as shipped with Vosk 0.3.38 | inside the exe | GPL-3.0 with the GCC Runtime Library Exception 3.1 | Free Software Foundation, Inc. |
-| mingw-w64 winpthreads (`libwinpthread-1.dll`, shipped with Vosk) | as shipped with Vosk 0.3.38 | inside the exe | MIT, parts BSD-3-Clause | mingw-w64 project; Lockless Inc. |
+| sherpa-onnx (`sherpa-onnx.dll`, `sherpa-onnx-c-api.dll`, which contains kaldi-native-fbank) | 2.0.3 | `sherpa-onnx.dll` inside the exe, `sherpa-onnx-c-api.dll` next to it | Apache-2.0 | Xiaomi Corporation (package metadata) |
+| ONNX Runtime (`onnxruntime.dll`, from the sherpa-onnx runtime package) | 1.28.2 | next to the exe | MIT | Microsoft Corporation |
+| Vosk (`libvosk.dll`) | 0.3.38 | next to the exe | Apache-2.0 | Alpha Cephei Inc |
+| Kaldi, linked into `libvosk.dll` | as built into Vosk 0.3.38 | next to the exe | Apache-2.0 | the authors named in each source file |
+| OpenFst, linked into `libvosk.dll` | as built into Vosk 0.3.38 | next to the exe | Apache-2.0 | Google LLC |
+| OpenBLAS, linked into `libvosk.dll` | as built into Vosk 0.3.38 | next to the exe | BSD-3-Clause | The OpenBLAS Project |
+| GCC runtime (`libstdc++-6.dll`, `libgcc_s_seh-1.dll`, shipped with Vosk) | as shipped with Vosk 0.3.38 | next to the exe | GPL-3.0 with the GCC Runtime Library Exception 3.1 | Free Software Foundation, Inc. |
+| mingw-w64 winpthreads (`libwinpthread-1.dll`, shipped with Vosk) | as shipped with Vosk 0.3.38 | next to the exe | MIT, parts BSD-3-Clause | mingw-w64 project; Lockless Inc. |
 | KWS model `sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01` | 2024-01-01 | `models\sherpa\` | Apache-2.0 | not stated |
 | Silero VAD `silero_vad.onnx` | sherpa-onnx copy of 2025-07-11 | `models\sherpa\` | MIT | Silero Team |
 | Vosk model `vosk-model-small-uk-v3-nano` and the app's beam-10 copy | v3 nano | `models\vosk\` | Apache-2.0 | not stated |
@@ -240,7 +240,7 @@ DEALINGS IN THE SOFTWARE.
 
 ## Speech models
 
-Not inside the exe; read from `%LOCALAPPDATA%\ClaudePetryk\models\`.
+Not shipped with the exe; read from `%LOCALAPPDATA%\ClaudePetryk\models\`.
 
 - `sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01`: its `README.md` says "license: Apache License 2.0" (a zipformer
   keyword spotter of about 3.3 M parameters, BPE units, trained with icefall on GigaSpeech XL). Licence text below.

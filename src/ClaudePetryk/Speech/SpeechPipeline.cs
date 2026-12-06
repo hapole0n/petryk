@@ -24,8 +24,9 @@ public sealed record SpeechTelemetry(double LevelDbfs, double PeakDbfs, bool Spe
 /// the sherpa-onnx keyword spotter takes every block, Silero VAD gives speech on/off, and the Vosk recognizer (full language
 /// model) is fed only while the VAD hears speech, starting with the 0.5 s before it, flushed 0.3 s after it ends, partial
 /// results every 100 ms. A word = a spotter hit or a Vosk word that matches <see cref="KeywordMatcher"/>; words closer than 2 s
-/// are one event. Runs on its own thread (below normal priority); all events are raised there. The audio waits in a ring of
-/// about 10 s; nothing is written to disk and no recognized text is logged.
+/// are one event, and a final result does not repeat a word its partial results already reported. Runs on its own thread
+/// (below normal priority); all events are raised there. The audio waits in a ring of about 10 s; nothing is written to
+/// disk and no recognized text is logged.
 /// </summary>
 public sealed class SpeechPipeline : IDisposable
 {
@@ -43,11 +44,11 @@ public sealed class SpeechPipeline : IDisposable
     private const int MaxCandidates = 10;
     private static readonly double[] CalibrationThresholds = [0.20, 0.40, 0.50];
 
-    private readonly SpeechModelPaths _models;
     private readonly TimeProvider _time;
     private readonly AudioRing _ring = new(10 * SampleRate);
     private readonly AutoResetEvent _wake = new(false);
     private readonly Thread? _thread;
+    private readonly KeywordEngine _kws;
     private readonly VoiceActivityDetector _vad;
     private readonly nint _voskModel;
     private readonly short[] _shorts = new short[Block];
@@ -61,6 +62,7 @@ public sealed class SpeechPipeline : IDisposable
     // Settings changed from other threads, applied on the pipeline thread.
     private volatile int _wantSensitivity;
     private volatile bool _wantCalibration;
+    private volatile bool _wantReset;
     private volatile bool _stopping;
     private int _sensitivity;
     private bool _calibrating;
@@ -79,7 +81,7 @@ public sealed class SpeechPipeline : IDisposable
     private string? _livePartial;
     private double _sumSquares, _peak;
     private int _meterSamples, _meterBlocks;
-    private int _errors, _handlerErrors;
+    private int _errors, _handlerErrors, _voskErrors, _behind;
     private long _allocated;
 
     /// <summary>Loads the models (about 1-2 s, so construct it off the UI thread) and starts the thread. Throws when a model
@@ -90,11 +92,12 @@ public sealed class SpeechPipeline : IDisposable
     internal SpeechPipeline(SpeechModelPaths models, int sensitivity, TimeProvider time, bool startThread)
     {
         var started = System.Diagnostics.Stopwatch.StartNew();
-        (_models, _time) = (models, time);
+        _time = time;
         _sensitivity = _wantSensitivity = Math.Clamp(sensitivity, 1, 10);
-        _main = new Spotter(models, ThresholdFor(_sensitivity));
+        _kws = new KeywordEngine(models);
         try
         {
+            _main = _kws.NewSpotter(ThresholdFor(_sensitivity));
             var c = new VadModelConfig();
             c.SileroVad.Model = models.VadModel;
             c.SileroVad.Threshold = 0.5f;
@@ -106,7 +109,9 @@ public sealed class SpeechPipeline : IDisposable
             c.NumThreads = 1;
             c.Provider = "cpu";
             c.Debug = 0;
-            _vad = new VoiceActivityDetector(c, 60);
+            // Seconds of audio its segment buffer starts with (allocated and zeroed up front; 60 s held 3.8 MB). A longer
+            // speech segment doubles it without data loss: 40 s in the benchmark's 24 min TV stream.
+            _vad = new VoiceActivityDetector(c, 20);
             VoskNative.vosk_set_log_level(-1);
             _voskModel = VoskNative.vosk_model_new(models.VoskModelDir);
             if (_voskModel == 0)
@@ -139,7 +144,8 @@ public sealed class SpeechPipeline : IDisposable
     /// <summary>Every detection before the 2 s merge, with the stream position (developer tool and tests).</summary>
     internal event Action<Detection>? Detected;
 
-    /// <summary>Extra spotters at 0.20/0.40/0.50 and <see cref="Telemetry"/>, only while on (each spotter costs about 0.5 % CPU).</summary>
+    /// <summary>Extra spotter streams at 0.20/0.40/0.50 and <see cref="Telemetry"/>, only while on (each stream costs about
+    /// 0.5 % CPU; they share the loaded model).</summary>
     public bool Calibration
     {
         get => _wantCalibration;
@@ -172,10 +178,21 @@ public sealed class SpeechPipeline : IDisposable
         }
     }
 
-    /// <summary>1..10; the spotter is recreated on the pipeline thread (a few ms).</summary>
+    /// <summary>1..10; the pipeline thread starts a spotter stream with the new threshold (no model load).</summary>
     public void SetSensitivity(int sensitivity)
     {
         _wantSensitivity = Math.Clamp(sensitivity, 1, 10);
+        _wake.Set();
+    }
+
+    /// <summary>
+    /// The audio stopped (display off, device lost, access denied): at once, the pipeline thread processes what is still in
+    /// the ring, then ends the speech (<see cref="SpeechChanged"/> false), flushes Vosk and starts fresh VAD and spotter
+    /// streams, so the next audio is not joined onto the old.
+    /// </summary>
+    public void Reset()
+    {
+        _wantReset = true;
         _wake.Set();
     }
 
@@ -206,17 +223,38 @@ public sealed class SpeechPipeline : IDisposable
                 try
                 {
                     ApplyChanges();
-                    while (!_stopping && _ring.TryRead(block))
-                        ProcessBlock(block, Block);
                 }
-                catch (Exception e)
+                catch (Exception e) // the old spotters stay; tried again at the next wake
                 {
-                    if (Log.Sample(ref _errors))
-                        Log.Error("Speech pipeline error", e);
+                    Fault(e);
+                }
+                while (!_stopping && _ring.TryRead(block))
+                {
+                    try
+                    {
+                        ProcessBlock(block, Block);
+                    }
+                    catch (Exception e) // only this block is lost, never the rest of the ring
+                    {
+                        Fault(e);
+                    }
+                }
+                if (_wantReset)
+                {
+                    _wantReset = false;
+                    try
+                    {
+                        ResetStream();
+                    }
+                    catch (Exception e)
+                    {
+                        Fault(e);
+                    }
                 }
                 if (_ring.Dropped != dropped)
                 {
-                    Log.Warn($"Speech pipeline fell behind: {(_ring.Dropped - dropped) * 1000 / SampleRate} ms of audio dropped");
+                    if (Log.Sample(ref _behind))
+                        Log.Warn($"Speech pipeline fell behind: {(_ring.Dropped - dropped) * 1000 / SampleRate} ms of audio dropped");
                     dropped = _ring.Dropped;
                 }
                 Volatile.Write(ref _allocated, GC.GetAllocatedBytesForCurrentThread());
@@ -228,27 +266,35 @@ public sealed class SpeechPipeline : IDisposable
         }
     }
 
+    private void Fault(Exception e)
+    {
+        if (Log.Sample(ref _errors))
+            Log.Error("Speech pipeline error", e);
+    }
+
+    // New thresholds are new streams on the one loaded model: no model load, no extra copy in memory, no pause in the audio.
     private void ApplyChanges()
     {
-        if (_wantSensitivity != _sensitivity)
+        var sensitivity = _wantSensitivity;
+        if (sensitivity != _sensitivity)
         {
-            _sensitivity = _wantSensitivity;
-            var old = _main;
-            _main = new Spotter(_models, ThresholdFor(_sensitivity)); // the old one stays if this throws
-            old.Dispose();
+            var main = _kws.NewSpotter(ThresholdFor(sensitivity)); // the old one stays if this throws
+            _main.Dispose();
+            (_main, _sensitivity) = (main, sensitivity);
             Log.Info($"KWS threshold {_main.Threshold:0.00} (sensitivity {_sensitivity})");
         }
-        if (_wantCalibration == _calibrating)
+        var calibrating = _wantCalibration;
+        if (calibrating == _calibrating)
             return;
-        _calibrating = _wantCalibration;
         foreach (var s in _extra)
             s.Dispose();
         _extra.Clear();
         _candidates.Clear();
         (_sumSquares, _peak, _meterSamples, _meterBlocks, _livePartial) = (0, 0, 0, 0, null);
-        if (_calibrating)
+        if (calibrating)
             foreach (var threshold in CalibrationThresholds)
-                _extra.Add(new Spotter(_models, threshold));
+                _extra.Add(_kws.NewSpotter(threshold));
+        _calibrating = calibrating;
     }
 
     /// <summary>Developer tool: processes one block (or the shorter last piece of a file) on the caller's thread.</summary>
@@ -295,12 +341,14 @@ public sealed class SpeechPipeline : IDisposable
             _quiet = 0;
             _voskOffset = _pos - n - _preCount * Block - _voskFed; // stream position of the recognizer's time 0
             for (var i = 0; i < _preCount; i++)
-                VoskFeed(_preRoll.AsSpan((_preStart + i) % PreRollBlocks * Block, Block));
+                if (!VoskFeed(_preRoll.AsSpan((_preStart + i) % PreRollBlocks * Block, Block)))
+                    return;
             _preCount = 0;
         }
         if (_open)
         {
-            VoskFeed(_shorts.AsSpan(0, n));
+            if (!VoskFeed(_shorts.AsSpan(0, n)))
+                return;
             _quiet = speech ? 0 : _quiet + n;
             if (_quiet >= Hangover)
             {
@@ -319,13 +367,22 @@ public sealed class SpeechPipeline : IDisposable
         _shorts.CopyTo(_preRoll, (_preStart + _preCount - 1) % PreRollBlocks * Block);
     }
 
-    private void VoskFeed(ReadOnlySpan<short> samples)
+    /// <summary>False when Vosk failed to decode: the gate is closed and a new recognizer waits for the next speech.</summary>
+    private bool VoskFeed(ReadOnlySpan<short> samples)
     {
         _voskFed += samples.Length;
         var partial = ++_voskChunks % PartialEvery == 0;
         var r = VoskNative.vosk_recognizer_accept_waveform_s(_rec, samples, samples.Length);
         if (r < 0)
-            throw new InvalidOperationException("Vosk failed to decode");
+        {
+            // A recognizer that failed once fails on every later block: drop this utterance and start a new one.
+            if (Log.Sample(ref _voskErrors))
+                Log.Warn($"Vosk failed to decode (error {_voskErrors}); starting a new recognizer");
+            (_open, _quiet, _preCount, _partialHits) = (false, 0, 0, 0);
+            NewRecognizer();
+            _voskFed = 0; // the next gate opening sets the new recognizer's time 0
+            return false;
+        }
         if (r > 0)
         {
             Final(VoskNative.vosk_recognizer_result(_rec));
@@ -333,6 +390,7 @@ public sealed class SpeechPipeline : IDisposable
         }
         else if (partial)
             Partial(VoskNative.vosk_recognizer_partial_result(_rec));
+        return true;
     }
 
     /// <summary>At an utterance end: a new recognizer once this one has decoded <see cref="RecycleAfter"/>; the next sample
@@ -378,8 +436,11 @@ public sealed class SpeechPipeline : IDisposable
     }
 
     // {"result": [{"conf": .., "end": .., "start": .., "word": ".."}, ...], "text": ".."}
+    // The first matches were already raised by the partial results of this utterance: they are only Detected, flagged, and
+    // raise no second event (a final result can come more than 2 s after its partial one).
     private void Final(nint json)
     {
+        var reported = _partialHits;
         _partialHits = 0;
         var reader = new Utf8JsonReader(Utf8(json));
         double? conf = null, end = null;
@@ -392,7 +453,7 @@ public sealed class SpeechPipeline : IDisposable
                     (conf, end, keyword) = (null, null, null);
                     break;
                 case JsonTokenType.EndObject when keyword is not null:
-                    Detect(VoskFinalSource, keyword, _pos, conf, end + (double)_voskOffset / SampleRate);
+                    Detect(VoskFinalSource, keyword, _pos, conf, end + (double)_voskOffset / SampleRate, reported-- > 0);
                     keyword = null;
                     break;
                 case JsonTokenType.PropertyName when reader.ValueTextEquals("word"u8) && reader.Read():
@@ -422,10 +483,10 @@ public sealed class SpeechPipeline : IDisposable
         return _chars.AsSpan(0, reader.CopyString(_chars));
     }
 
-    private void Detect(string source, string keyword, long position, double? confidence, double? endSeconds)
+    private void Detect(string source, string keyword, long position, double? confidence, double? endSeconds, bool reported = false)
     {
-        Raise(Detected, new Detection(source, keyword, position, confidence, endSeconds));
-        if (_merge.IsNew(position))
+        Raise(Detected, new Detection(source, keyword, position, confidence, endSeconds, reported));
+        if (!reported && _merge.IsNew(position))
             Raise(WordDetected, new WakeWordEvent(_time.GetUtcNow(), source, keyword, confidence));
     }
 
@@ -478,6 +539,29 @@ public sealed class SpeechPipeline : IDisposable
         }
     }
 
+    /// <summary><see cref="Reset"/> on the pipeline thread. The words of the cut utterance still count; the stream position
+    /// goes on, but the merge window starts again (the gap in the audio is not in the position).</summary>
+    private void ResetStream()
+    {
+        if (_open)
+        {
+            Final(VoskNative.vosk_recognizer_final_result(_rec));
+            _open = false;
+            Recycle();
+        }
+        (_quiet, _preStart, _preCount) = (0, 0, 0);
+        _merge = default;
+        _vad.Reset();
+        _main.NewStream();
+        foreach (var s in _extra)
+            s.NewStream();
+        if (_speech)
+        {
+            _speech = false;
+            Raise(SpeechChanged, false);
+        }
+    }
+
     /// <summary>A fresh stream (developer tool: one per file, like the benchmark): new spotter streams and recognizer,
     /// VAD and gate reset, position 0.</summary>
     internal void BeginStream()
@@ -510,6 +594,7 @@ public sealed class SpeechPipeline : IDisposable
         _main?.Dispose();
         foreach (var s in _extra)
             s.Dispose();
+        _kws.Dispose(); // after its streams
         _vad?.Dispose();
         if (_rec != 0)
             VoskNative.vosk_recognizer_free(_rec);
@@ -519,8 +604,9 @@ public sealed class SpeechPipeline : IDisposable
     }
 }
 
-/// <summary>One detection before the merge. Position = stream samples when it was reported; EndSeconds = Vosk's word end.</summary>
-internal readonly record struct Detection(string Source, string Keyword, long Position, double? Confidence, double? EndSeconds);
+/// <summary>One detection before the merge. Position = stream samples when it was reported; EndSeconds = Vosk's word end;
+/// Reported = a final result's word that a partial result already raised (no event of its own).</summary>
+internal readonly record struct Detection(string Source, string Keyword, long Position, double? Confidence, double? EndSeconds, bool Reported);
 
 /// <summary>Events closer than 2 s chain into one, like bench_eval.py's merge: a gap of more than 2 s starts a new event.</summary>
 internal struct MergeWindow
@@ -536,17 +622,20 @@ internal struct MergeWindow
     }
 }
 
-/// <summary>A sherpa-onnx keyword spotter at one threshold with its stream (the benchmark's Kws, one pass).</summary>
-internal sealed class Spotter : IDisposable
+/// <summary>
+/// The sherpa-onnx keyword spotter: one copy of the model and its onnxruntime session for every <see cref="Spotter"/>. Its own
+/// keyword list is empty (<see cref="SpeechModelPaths.NoKeywordsFile"/>); each stream brings the benchmark's keyword lines
+/// with its own threshold. A list of the spotter's own would be appended after the stream's, and where token paths repeat
+/// the last one sets the threshold, so every stream would fall back to the spotter's threshold.
+/// </summary>
+internal sealed class KeywordEngine : IDisposable
 {
     private static readonly FieldInfo? HandleField = typeof(KeywordSpotter).GetField("_handle", BindingFlags.Instance | BindingFlags.NonPublic);
-    private readonly KeywordSpotter _kws;
-    private readonly nint _native; // for the allocation-free result check; 0 = use the wrapper's GetResult
-    private OnlineStream _stream;
+    private readonly string[] _keywords;
 
-    public Spotter(SpeechModelPaths models, double threshold)
+    public KeywordEngine(SpeechModelPaths models)
     {
-        Threshold = threshold;
+        _keywords = [.. File.ReadAllLines(models.KeywordsFile).Select(l => l.Trim()).Where(l => l.Length > 0)];
         var c = new KeywordSpotterConfig();
         c.FeatConfig.SampleRate = SpeechPipeline.SampleRate;
         c.FeatConfig.FeatureDim = 80;
@@ -560,19 +649,58 @@ internal sealed class Spotter : IDisposable
         c.MaxActivePaths = 4;
         c.NumTrailingBlanks = 1;
         c.KeywordsScore = 1.0f;
-        c.KeywordsThreshold = (float)threshold;
-        c.KeywordsFile = models.KeywordsFile;
-        _kws = new KeywordSpotter(c);
-        _native = HandleField?.GetValue(_kws) is HandleRef h ? h.Handle : 0;
-        _stream = _kws.CreateStream();
+        c.KeywordsThreshold = 0.5f; // never used: every stream keyword carries its own #threshold
+        c.KeywordsFile = models.NoKeywordsFile; // must exist (else sherpa-onnx ends the process) and be empty
+        Spotter = new KeywordSpotter(c);
+        if (HandleField?.GetValue(Spotter) is HandleRef h)
+        {
+            if (h.Handle == 0) // a refused config gives a null spotter: a stream on it would crash the process
+                throw new InvalidOperationException("sherpa-onnx could not create the keyword spotter");
+            Native = h.Handle;
+        }
+    }
+
+    public KeywordSpotter Spotter { get; }
+
+    /// <summary>The native spotter for the allocation-free result check; 0 = use the wrapper's GetResult.</summary>
+    public nint Native { get; }
+
+    public Spotter NewSpotter(double threshold) => new(this, threshold);
+
+    /// <summary>The keyword lines with <paramref name="threshold"/> on each, '/' between them (CreateStream's format; passed as UTF-8).</summary>
+    public string KeywordsAt(double threshold) => string.Join('/', _keywords.Select(k => FormattableString.Invariant($"{k} #{threshold:0.00}")));
+
+    public void Dispose() => Spotter.Dispose();
+}
+
+/// <summary>One stream of the <see cref="KeywordEngine"/> at one threshold (the benchmark's Kws, one pass).</summary>
+internal sealed class Spotter : IDisposable
+{
+    private readonly KeywordSpotter _kws;
+    private readonly nint _native;
+    private readonly string _keywords;
+    private OnlineStream _stream;
+
+    public Spotter(KeywordEngine engine, double threshold)
+    {
+        (_kws, _native, Threshold) = (engine.Spotter, engine.Native, threshold);
+        _keywords = engine.KeywordsAt(threshold);
+        _stream = Create();
     }
 
     public double Threshold { get; }
 
     public void NewStream()
     {
+        var stream = Create();
         _stream.Dispose();
-        _stream = _kws.CreateStream();
+        _stream = stream;
+    }
+
+    private OnlineStream Create()
+    {
+        var stream = _kws.CreateStream(_keywords);
+        return stream.Handle != 0 ? stream : throw new InvalidOperationException("The keyword spotter refused the keyword list");
     }
 
     /// <summary>Feeds the samples and decodes what is ready; the first keyword that fired, or null.</summary>
@@ -621,9 +749,5 @@ internal sealed class Spotter : IDisposable
         }
     }
 
-    public void Dispose()
-    {
-        _stream.Dispose();
-        _kws.Dispose();
-    }
+    public void Dispose() => _stream.Dispose(); // the engine is shared: the pipeline frees it after its streams
 }

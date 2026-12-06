@@ -244,7 +244,7 @@ public class SettingsFormTests
     {
         using var dir = new TempDir();
         var path = dir.File("settings.json");
-        new AppSettings { KwsSensitivity = 7, StatuslineFreshSeconds = 240, MicrophoneDeviceId = Iriun.StableId }.Save(path);
+        new AppSettings { KwsSensitivity = 7, StatuslineFreshSeconds = 240, MicrophoneDeviceId = Iriun.StableId, DebugSaveLastTrigger = true }.Save(path);
 
         var form = SettingsForm.From(AppSettings.Load(path), Devices);
         Assert.Equal(7, form.KwsSensitivity);
@@ -255,7 +255,6 @@ public class SettingsFormTests
         form.FingerMaxSeconds = 90;
         form.FingerCooldownSeconds = 2;
         form.UsagePollSeconds = 300;
-        form.DebugSaveLastTrigger = true;
         var settings = AppSettings.Load(path);
         form.ApplyTo(settings);
         settings.Save(path);
@@ -263,9 +262,22 @@ public class SettingsFormTests
         var back = AppSettings.Load(path);
         Assert.Equal(3, back.KwsSensitivity);
         Assert.Equal(SettingsForm.RussianModel, back.VoskModel);
-        Assert.Equal((4.5, 90.0, 2.0, 300, true),
-            (back.FingerHoldSeconds, back.FingerMaxSeconds, back.FingerCooldownSeconds, back.UsagePollSeconds, back.DebugSaveLastTrigger));
-        Assert.Equal((240, Iriun.StableId), (back.StatuslineFreshSeconds, back.MicrophoneDeviceId));
+        Assert.Equal((4.5, 90.0, 2.0, 300),
+            (back.FingerHoldSeconds, back.FingerMaxSeconds, back.FingerCooldownSeconds, back.UsagePollSeconds));
+        Assert.Equal((240, Iriun.StableId, true), (back.StatuslineFreshSeconds, back.MicrophoneDeviceId, back.DebugSaveLastTrigger)); // settings.json only
+    }
+
+    [Fact]
+    public void Save_keeps_a_sensitivity_the_microphone_test_saved_meanwhile()
+    {
+        var form = SettingsForm.From(new AppSettings { KwsSensitivity = 5 }, Devices);
+        var disk = new AppSettings { KwsSensitivity = 8 }; // the slider moved while the settings were open
+        form.ApplyTo(disk);
+        Assert.Equal(8, disk.KwsSensitivity);
+
+        form.KwsSensitivity = 3; // changed here: this one wins
+        form.ApplyTo(disk);
+        Assert.Equal(3, disk.KwsSensitivity);
     }
 
     [Fact]

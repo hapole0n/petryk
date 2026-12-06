@@ -183,6 +183,21 @@ public class CalibrationTests
     }
 
     [Fact]
+    public void Feed_updates_a_candidate_while_higher_spotters_fire_on_the_same_word()
+    {
+        var feed = new CalibrationFeed(Warsaw);
+        var rows = new List<CalibrationRow>();
+        feed.AddCandidates(rows, [new(T0, "PATRICK", 0.2)], 0.45);
+        feed.AddCandidates(rows, [new(T0, "PATRICK", 0.4)], 0.45); // the 0.40 spotter a decode step later
+        Assert.Equal("≥ 0.40", Assert.Single(rows).Score);
+
+        feed.AddCandidates(rows, [new(T0, "PATRICK", 0.4), new(T0.AddSeconds(5), "PATRYK", 0.2)], 0.30);
+        feed.AddEvent(rows, new WakeWordEvent(T0.AddSeconds(5), "kws", "PATRYK", null));
+        feed.AddCandidates(rows, [new(T0, "PATRICK", 0.4), new(T0.AddSeconds(5), "PATRYK", 0.3)], 0.30); // reached it: an event
+        Assert.Equal(new[] { ("15:00:05", "event"), ("15:00:00", "below threshold") }, rows.Select(r => (r.Time, r.Result)));
+    }
+
+    [Fact]
     public void Feed_keeps_the_newest_50_rows()
     {
         var feed = new CalibrationFeed(Warsaw);

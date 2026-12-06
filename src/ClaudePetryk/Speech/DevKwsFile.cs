@@ -49,6 +49,12 @@ internal static partial class DevKwsFile
                 return 2;
             }
         }
+        if (inputs.FirstOrDefault(p => !Directory.Exists(p) && !File.Exists(p)) is { } missing)
+        {
+            output.WriteLine($"not found: {missing}"); // before the models load (seconds)
+            output.WriteLine(Usage);
+            return 2;
+        }
         var files = inputs.SelectMany(p => Directory.Exists(p)
             ? Directory.GetFiles(p, "*.wav", SearchOption.AllDirectories).Order(StringComparer.Ordinal)
             : (IEnumerable<string>)[p]).Select(Path.GetFullPath).ToList();
@@ -195,6 +201,7 @@ internal static partial class DevKwsFile
                     },
                     kw = d.Keyword, t = R((double)d.Position / Rate), end = d.EndSeconds is { } e ? R(e) : (double?)null,
                     score = d.Confidence is { } c ? R(c) : (double?)null, thr = d.Source == SpeechPipeline.KwsSource ? _threshold : (double?)null,
+                    reported = d.Reported ? true : (bool?)null, // a partial result raised this word already: no event
                 });
             };
             pipeline.WordDetected += e =>
@@ -271,11 +278,13 @@ internal static partial class DevKwsFile
         private static double Seconds(DateTimeOffset t) => R((t - DateTimeOffset.UnixEpoch).TotalSeconds);
     }
 
-    /// <summary>File time as the pipeline's and the FINGER controller's clock.</summary>
+    /// <summary>File time as the pipeline's and the FINGER controller's clock (wall and monotonic).</summary>
     private sealed class StreamClock : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = DateTimeOffset.UnixEpoch;
         public override DateTimeOffset GetUtcNow() => Now;
+        public override long GetTimestamp() => Now.UtcTicks;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
     }
 
     private static double R(double v) => Math.Round(v, 3);

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using ClaudePetryk.Infrastructure;
 using ClaudePetryk.Speech;
@@ -181,6 +182,37 @@ public class FingerControllerTests
     private double? Tick() => _finger.Tick()?.TotalSeconds;
 
     [Fact]
+    public void A_wall_clock_step_moves_no_deadline()
+    {
+        var clock = new SplitClock();
+        var finger = new FingerController(clock, () => _options);
+        finger.OnWord();
+        clock.Wall -= TimeSpan.FromHours(1); // set back, e.g. a time sync after resume
+        clock.Elapsed = TimeSpan.FromSeconds(2);
+        Assert.Equal(1, finger.Tick()!.Value.TotalSeconds, 6);
+        clock.Elapsed = TimeSpan.FromSeconds(3);
+        Assert.Null(finger.Tick());
+
+        clock.Wall += TimeSpan.FromHours(2); // and forward: the 1 s cooldown still holds
+        clock.Elapsed = TimeSpan.FromSeconds(3.5);
+        finger.OnWord();
+        Assert.False(finger.IsFinger);
+        clock.Elapsed = TimeSpan.FromSeconds(4);
+        finger.OnWord();
+        Assert.True(finger.IsFinger);
+    }
+
+    /// <summary>The wall clock and the monotonic clock apart.</summary>
+    private sealed class SplitClock : TimeProvider
+    {
+        public DateTimeOffset Wall { get; set; } = T0;
+        public TimeSpan Elapsed { get; set; }
+        public override DateTimeOffset GetUtcNow() => Wall;
+        public override long GetTimestamp() => TimeSpan.TicksPerDay + Elapsed.Ticks;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+    }
+
+    [Fact]
     public void A_word_alone_holds_the_finger_for_3_s()
     {
         At(10);
@@ -341,6 +373,7 @@ public class SpeechModelPathsTests
         var lines = Encoding.UTF8.GetString(bytes).Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(8, lines.Length);
         Assert.Equal("▁PA T RI CK @PATRICK", lines[0]); // LF only, no '\r'
+        Assert.Equal(0, new FileInfo(models.NoKeywordsFile).Length); // the spotter's own list: empty, not even a line break
         Assert.EndsWith(@"vosk\vosk-model-small-uk-v3-nano-beam10", models.VoskModelDir);
         Assert.Equal("--min-active=200\n--beam=10.0\n--lattice-beam=6.0\n", File.ReadAllText(Path.Combine(models.VoskModelDir, "conf", "model.conf")));
         Assert.True(File.Exists(Path.Combine(models.VoskModelDir, "am", "final.mdl")));
@@ -366,6 +399,18 @@ public class SpeechModelPathsTests
         Assert.Contains("vosk-model-small-ru-0.22", problem);
     }
 
+    [Theory]
+    [InlineData(@"..\vosk-model-small-uk-v3-nano")]
+    [InlineData(@"C:\x")]
+    [InlineData("..")]
+    [InlineData(" ")]
+    public void The_speech_model_must_be_a_folder_name_under_models_vosk(string name)
+    {
+        using var dir = new TempDir();
+        Assert.Null(SpeechModelPaths.Locate(new AppSettings { VoskModel = name }, FakeModels(dir), out var problem));
+        Assert.StartsWith("Speech model must be a folder name under models\\vosk", problem);
+    }
+
     [Fact]
     public void A_keyword_token_missing_from_the_model_is_caught_before_sherpa_sees_it()
     {
@@ -384,6 +429,32 @@ public class SpeechModelPathsTests
 public class SpeechPipelineTests
 {
     private static SpeechModelPaths? Models() => SpeechModelPaths.Locate(new AppSettings(), out _);
+
+    [Fact]
+    public void One_model_gives_a_stream_per_threshold_whatever_the_culture()
+    {
+        if (Models() is not { } models)
+            return;
+        var culture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo("pl-PL"); // a decimal comma would make "#0,30" an unknown token
+        try
+        {
+            using var engine = new KeywordEngine(models);
+            Assert.NotEqual(0, engine.Native); // the reflection still finds the native spotter: allocation-free results
+            Assert.StartsWith("▁PA T RI CK @PATRICK #0.30/▁PA T RI C @PATRICK #0.30/", engine.KeywordsAt(0.3));
+            Assert.Equal(8, engine.KeywordsAt(0.05).Split('/').Length);
+            foreach (var threshold in new[] { 0.05, 0.2, 0.3, 0.4, 0.5 })
+            {
+                using var spotter = engine.NewSpotter(threshold); // throws when sherpa-onnx refuses the list
+                spotter.NewStream();
+                Assert.Null(spotter.Feed(new float[SpeechPipeline.SampleRate]));
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
+    }
 
     [Fact]
     public void Steady_state_allocates_nothing_per_block()

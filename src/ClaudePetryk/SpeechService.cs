@@ -7,9 +7,10 @@ namespace ClaudePetryk;
 
 /// <summary>
 /// Normal mode's ears: an <see cref="IAudioSource"/> (the built-in microphone, or a WAV file for --mic-file) feeds
-/// the <see cref="SpeechPipeline"/>, and the <see cref="DebugTriggerRecorder"/> only while settings.json enables it. The models
-/// load off the UI thread and the source starts only once they have; missing models or a failing native DLL become
-/// <see cref="MicProblem.ModelsMissing"/> / <see cref="MicProblem.Error"/> and never stop the widget. Logs one heartbeat line a
+/// the <see cref="SpeechPipeline"/>, and the <see cref="DebugTriggerRecorder"/> only while settings.json enables it (off: its
+/// file is deleted). The models load off the UI thread and the source runs only while a pipeline is loaded; missing models or
+/// a failing native DLL become <see cref="MicProblem.ModelsMissing"/> / <see cref="MicProblem.Error"/> and never stop the
+/// widget. When the source stops listening the pipeline ends the speech and starts fresh streams. Logs one heartbeat line a
 /// minute (numbers only) and reopens a source that delivered nothing for a minute while listening. Also the microphone test
 /// window's source. Control steps run one at a time on the thread pool; events come on the pipeline's, the capture's or the
 /// pool's threads.
@@ -20,18 +21,22 @@ public sealed class SpeechService : ICalibrationSource, IDisposable
     internal static readonly TimeSpan HeartbeatEvery = TimeSpan.FromMinutes(1);
 
     private readonly IAudioSource _source;
-    private readonly string _settingsPath, _modelsDir;
+    private readonly string _settingsPath, _modelsDir, _debugPath;
     private readonly TimeProvider _time;
     private readonly ITimer _heartbeat;
-    private readonly Lock _gate = new(), _stats = new();
+    // _level: the capture thread's sums, shared only with the heartbeat, so the capture thread never waits for the
+    // below-normal pipeline thread; _stats: the pipeline thread's counters.
+    private readonly Lock _gate = new(), _level = new(), _stats = new();
     private Task _tail = Task.CompletedTask;
     private bool _closing, _calibrating; // _calibrating: control steps only
+    private bool _listening; // the source's last state: its StateChanged handler only (raised one at a time)
+    private int _wantSensitivity; // the slider's newest value
     private AppSettings _settings;
     private SpeechPipeline? _pipeline;
     private DebugTriggerRecorder? _recorder;
     private MicState? _problem; // the speech side failed: shown instead of the source's state
 
-    // Heartbeat counters since the last line, under _stats.
+    // Heartbeat counters since the last line: audio under _level, speech and events under _stats.
     private double _sumSquares, _peak;
     private long _samples, _speechSince;
     private TimeSpan _speech;
@@ -42,14 +47,19 @@ public sealed class SpeechService : ICalibrationSource, IDisposable
         : this(settings, micFile is null ? null : new WavFileSource(micFile), AppPaths.SettingsFile, AppPaths.ModelsDir, TimeProvider.System) { }
 
     /// <param name="source">Null = the microphone of <see cref="AppSettings.MicrophoneDeviceId"/> (tests pass a fake).</param>
-    internal SpeechService(AppSettings settings, IAudioSource? source, string settingsPath, string modelsDir, TimeProvider time)
+    /// <param name="debugPath">The debug recording; <see cref="DebugTriggerRecorder.DefaultPath"/> by default (tests pass a temp file).</param>
+    internal SpeechService(AppSettings settings, IAudioSource? source, string settingsPath, string modelsDir, TimeProvider time,
+        string? debugPath = null)
     {
         (_settings, _settingsPath, _modelsDir, _time) = (settings, settingsPath, modelsDir, time);
+        _debugPath = debugPath ?? DebugTriggerRecorder.DefaultPath;
         _source = source ?? new MicrophoneCapture(() => Settings.MicrophoneDeviceId, time);
-        _source.StateChanged += _ => RaiseMic();
+        _source.StateChanged += OnSourceState;
         _source.Samples += OnSamples;
         if (settings.DebugSaveLastTrigger)
-            _recorder = new DebugTriggerRecorder(true);
+            _recorder = new DebugTriggerRecorder(true, _debugPath);
+        else
+            Post(() => DebugTriggerRecorder.DeleteLast(_debugPath)); // a recording left from when the option was on
         _heartbeat = time.CreateTimer(_ => Heartbeat(), null, HeartbeatEvery, HeartbeatEvery);
     }
 
@@ -82,24 +92,32 @@ public sealed class SpeechService : ICalibrationSource, IDisposable
     /// <summary>Display off: release the microphone; on: take it again.</summary>
     public void SetDisplayOn(bool on) => _source.SetDisplayOn(on);
 
-    /// <summary>After resume from sleep: reopen the microphone, choosing the device anew.</summary>
-    public void Restart() => _source.Restart();
+    /// <summary>After resume from sleep: reopen the microphone, choosing the device anew, unless the display-on event of the
+    /// same wake has just opened it.</summary>
+    public void Restart() => _source.Restart(afterResume: true);
 
     /// <summary>
     /// The settings window saved <paramref name="settings"/>: a new device reopens the microphone, a new sensitivity retunes the
-    /// spotter, a new Vosk model reloads the pipeline (on the thread pool), the debug option creates or drops the recorder.
+    /// spotter, a new Vosk model reloads the pipeline (on the thread pool; the microphone stops when that fails), the debug
+    /// option (settings.json only) creates the recorder or stops it and deletes its file.
     /// </summary>
     public void Apply(AppSettings settings) => Post(() =>
     {
         var old = Settings;
         Volatile.Write(ref _settings, settings);
         if (settings.DebugSaveLastTrigger != old.DebugSaveLastTrigger)
-            Volatile.Write(ref _recorder, settings.DebugSaveLastTrigger ? new DebugTriggerRecorder(true) : null);
+        {
+            var previous = Interlocked.Exchange(ref _recorder, settings.DebugSaveLastTrigger ? new DebugTriggerRecorder(true, _debugPath) : null);
+            // After a write already under way, never before it: the audio must not stay on disk.
+            previous?.Stop().ContinueWith(_ => DebugTriggerRecorder.DeleteLast(_debugPath), TaskScheduler.Default);
+        }
         if (settings.VoskModel != old.VoskModel)
         {
             Unload(); // first: two pipelines at once would not fit in the 300 MB budget
             if (Load())
                 _source.Start();
+            else
+                _source.Stop(); // nothing would hear the audio: release the microphone (and its indicator)
         }
         else if (settings.KwsSensitivity != old.KwsSensitivity)
             _pipeline?.SetSensitivity(settings.KwsSensitivity);
@@ -107,22 +125,26 @@ public sealed class SpeechService : ICalibrationSource, IDisposable
             _source.Restart();
     });
 
-    /// <summary>The microphone test's slider: saved to settings.json at once (atomic, other keys kept), then applied.</summary>
+    /// <summary>The microphone test's slider: saved to settings.json (atomic, other keys kept) and applied on the thread pool,
+    /// never on the caller's (UI) thread; while dragging, only the newest value is written.</summary>
     public void SetSensitivity(int s)
     {
         s = Math.Clamp(s, KwsThreshold.MinSensitivity, KwsThreshold.MaxSensitivity);
-        try
-        {
-            var file = AppSettings.Load(_settingsPath);
-            file.KwsSensitivity = s;
-            file.Save(_settingsPath);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Log.Warn($"Saving the sensitivity to {_settingsPath} failed: {e.Message}");
-        }
+        Volatile.Write(ref _wantSensitivity, s);
         Post(() =>
         {
+            if (s != Volatile.Read(ref _wantSensitivity))
+                return; // a newer value is queued behind this step
+            try
+            {
+                var file = AppSettings.Load(_settingsPath);
+                file.KwsSensitivity = s;
+                file.Save(_settingsPath);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Warn($"Saving the sensitivity to {_settingsPath} failed: {e.Message}");
+            }
             Settings.KwsSensitivity = s;
             _pipeline?.SetSensitivity(s);
         });
@@ -216,7 +238,17 @@ public sealed class SpeechService : ICalibrationSource, IDisposable
         return false;
     }
 
-    private void Unload() => Interlocked.Exchange(ref _pipeline, null)?.Dispose();
+    private void Unload()
+    {
+        if (Interlocked.Exchange(ref _pipeline, null) is not { } old)
+            return;
+        old.Dispose(); // joins its thread: no event of it comes after this
+        bool speaking;
+        lock (_stats)
+            speaking = _speechSince != 0;
+        if (speaking)
+            OnSpeech(false); // nothing else would end the speech of the old pipeline
+    }
 
     private void Shutdown()
     {
@@ -225,7 +257,16 @@ public sealed class SpeechService : ICalibrationSource, IDisposable
         Unload();
     }
 
-    /// <summary>Capture thread: into the pipeline's ring (and the debug recorder), and the heartbeat's level. Never waits.</summary>
+    private void OnSourceState(MicState state)
+    {
+        if (_listening && !state.Listening)
+            Volatile.Read(ref _pipeline)?.Reset(); // no audio now: end the speech; the next audio starts fresh streams
+        _listening = state.Listening;
+        RaiseMic();
+    }
+
+    /// <summary>Capture thread: into the pipeline's ring (and the debug recorder), and the heartbeat's level. Never waits
+    /// for the pipeline thread.</summary>
     private void OnSamples(ReadOnlySpan<float> samples)
     {
         Volatile.Read(ref _pipeline)?.Push(samples);
@@ -236,7 +277,7 @@ public sealed class SpeechService : ICalibrationSource, IDisposable
             sum += x * x;
             peak = Math.Max(peak, Math.Abs(x));
         }
-        lock (_stats)
+        lock (_level)
         {
             (_sumSquares, _samples) = (_sumSquares + sum, _samples + samples.Length);
             _peak = Math.Max(_peak, peak);
@@ -284,12 +325,17 @@ public sealed class SpeechService : ICalibrationSource, IDisposable
             TimeSpan speech;
             int events;
             var now = _time.GetTimestamp();
+            lock (_level)
+            {
+                (sum, peak, samples) = (_sumSquares, _peak, _samples);
+                (_sumSquares, _peak, _samples) = (0, 0, 0);
+            }
             lock (_stats)
             {
                 if (_speechSince != 0)
                     (_speech, _speechSince) = (_speech + _time.GetElapsedTime(_speechSince, now), now);
-                (sum, peak, samples, speech, events) = (_sumSquares, _peak, _samples, _speech, _events);
-                (_sumSquares, _peak, _samples, _speech, _events) = (0, 0, 0, TimeSpan.Zero, 0);
+                (speech, events) = (_speech, _events);
+                (_speech, _events) = (TimeSpan.Zero, 0);
             }
             var mic = Mic;
             var dropped = Volatile.Read(ref _pipeline)?.Dropped ?? 0;

@@ -41,17 +41,21 @@ public partial class SettingsWindow : Window
         Close();
     }
 
+    /// <summary>On the thread pool, at most 2 s: a hung audio service must not hang the widget's UI thread with it.</summary>
     private static IReadOnlyList<CaptureDevice> ListDevices(Func<IReadOnlyList<CaptureDevice>> list)
     {
+        var listing = Task.Run(list);
         try
         {
-            return list();
+            if (listing.Wait(TimeSpan.FromSeconds(2)))
+                return listing.Result;
+            Log.Warn("Listing the capture devices took longer than 2 s: the settings open without them");
         }
-        catch (Exception e) // Core Audio failed: the form still opens, with "Automatic" (and a saved device) only
+        catch (AggregateException e) // Core Audio failed: the form still opens, with "Automatic" (and a saved device) only
         {
-            Log.Warn($"Listing the capture devices failed: {e.Message}");
-            return [];
+            Log.Warn($"Listing the capture devices failed: {e.InnerException?.Message}");
         }
+        return [];
     }
 
     private bool TrySave(AppSettings settings)

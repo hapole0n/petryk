@@ -1,7 +1,9 @@
 # Token-leak check. Loads the Claude Code OAuth access token into memory (read-only; the refresh token is not
 # used: the app never reads it) and searches every file under the project folder (artifacts, logs and bin/obj
-# included) and under %LOCALAPPDATA%\ClaudePetryk (logs, cache, state, ...), plus every git object of each
-# repository found there, decompressed by git cat-file (a token committed and later deleted is found too).
+# included) and under %LOCALAPPDATA%\ClaudePetryk (logs, cache, state, ...), the app's crash dumps
+# (%LOCALAPPDATA%\CrashDumps\ClaudePetryk*.dmp: Windows Error Reporting writes them when the machine has LocalDumps on),
+# plus every git object of each repository found there, decompressed by git cat-file (a token committed and later
+# deleted is found too).
 # Needles, as UTF-8 and as UTF-16LE bytes: the whole token; 32 characters of its random body after the
 # 13-character "sk-ant-oat01-" prefix (any copy without the prefix has them); its last 24 characters (a
 # masked copy such as "sk-ant-oat01-...<tail>" has them).
@@ -11,7 +13,8 @@
 # Exit codes: 0 PASS, 1 FAIL (match, unreadable file or self-test failure), 2 credentials not readable.
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path (Split-Path $PSScriptRoot)
-$roots = @($projectRoot, (Join-Path $env:LOCALAPPDATA 'ClaudePetryk'))
+$dumps = @(Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'CrashDumps') -Filter 'ClaudePetryk*.dmp' -File -ErrorAction SilentlyContinue | ForEach-Object FullName)
+$roots = @($projectRoot, (Join-Path $env:LOCALAPPDATA 'ClaudePetryk')) + $dumps # a root may be a single file
 $latin1 = [Text.Encoding]::GetEncoding(28591) # maps byte n to char n, so byte patterns can be found with string search
 $git = Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 
@@ -62,10 +65,18 @@ function Invoke-Scan([string[]]$scanRoots, [string]$token, [int]$chunk) {
     $result = [pscustomobject]@{ Matches = @(); Unreadable = @(); Warnings = @(); Files = 0; Bytes = 0L }
     $repos = @()
     $stack = New-Object 'Collections.Generic.Stack[IO.DirectoryInfo]'
-    foreach ($r in $scanRoots) { if (Test-Path -LiteralPath $r) { $stack.Push((New-Object IO.DirectoryInfo $r)) } }
-    while ($stack.Count) {
-        $dir = $stack.Pop()
-        try { $entries = $dir.GetFileSystemInfos() } catch { $result.Unreadable += $dir.FullName; continue }
+    $rootFiles = @()
+    foreach ($r in $scanRoots) {
+        if (Test-Path -LiteralPath $r -PathType Container) { $stack.Push((New-Object IO.DirectoryInfo $r)) }
+        elseif (Test-Path -LiteralPath $r -PathType Leaf) { $rootFiles += New-Object IO.FileInfo $r }
+    }
+    $first = $true
+    while ($first -or $stack.Count) {
+        if ($first) { $first = $false; $entries = $rootFiles } # the single-file roots, as if a folder held them
+        else {
+            $dir = $stack.Pop()
+            try { $entries = $dir.GetFileSystemInfos() } catch { $result.Unreadable += $dir.FullName; continue }
+        }
         foreach ($e in $entries) {
             if ($e -is [IO.DirectoryInfo]) {
                 # Reparse points (junctions, symlinks) are not followed: no loops, no scanning outside the roots.
@@ -136,7 +147,7 @@ function Invoke-SelfTest {
             }
             Remove-Item -LiteralPath "$repo\committed.txt"
         }
-        $r = Invoke-Scan @($dir) $fake 64
+        $r = Invoke-Scan @("$dir\sub\body-utf16.txt", $dir) $fake 64 # a file root (scanned twice here) and a folder
         $got = ($r.Matches | Sort-Object Path | ForEach-Object { (Split-Path -Leaf $_.Path) + ': ' + $_.What }) -join ' | '
         $want = @(
             if ($git) { 'objects (git objects): body (UTF-8); tail (UTF-8); whole token (UTF-8)' }
@@ -144,7 +155,8 @@ function Invoke-SelfTest {
             'masked-tail.txt: tail (UTF-8)'
             'whole-utf8.txt: body (UTF-8); tail (UTF-8); whole token (UTF-8)'
         ) -join ' | '
-        if ($got -ne $want -or $r.Files -lt 4 -or $r.Unreadable.Count) { throw "self-test: got '$got', files $($r.Files), unreadable $($r.Unreadable -join ', ')" }
+        $want = $want -replace 'body-utf16.txt: body \(UTF-16LE\); tail \(UTF-16LE\)', '$0 | $0'
+        if ($got -ne $want -or $r.Files -lt 5 -or $r.Unreadable.Count) { throw "self-test: got '$got', files $($r.Files), unreadable $($r.Unreadable -join ', ')" }
     } finally {
         Remove-Item -LiteralPath $dir -Recurse -Force # inside the project; -Force also takes git's read-only objects
     }

@@ -111,7 +111,8 @@ public sealed class CalibrationFeed(TimeZoneInfo timeZone)
 {
     public const int MaxRows = 50;
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-    private DateTimeOffset _lastCandidateUtc = DateTimeOffset.MinValue;
+    private KwsCandidate? _last;     // the newest candidate seen: a higher spotter may still fire on the same word
+    private CalibrationRow? _lastRow; // its row, while it is below the threshold
 
     public int Events { get; private set; }
 
@@ -122,17 +123,37 @@ public sealed class CalibrationFeed(TimeZoneInfo timeZone)
     }
 
     /// <summary>
-    /// Every telemetry update repeats the recent candidates, so only those newer than the last one seen count.
-    /// <paramref name="threshold"/>: the main spotter's, see <see cref="KwsThreshold.For"/>.
+    /// Every telemetry update repeats the recent candidates, so only those newer than the last one seen count, and the last
+    /// one again when its highest threshold rose (the spotters fire a decode step apart): its row then shows the new value, or
+    /// goes when it reached the threshold, because the word came as an event. <paramref name="threshold"/>: the main
+    /// spotter's, see <see cref="KwsThreshold.For"/>.
     /// </summary>
     public void AddCandidates(IList<CalibrationRow> rows, IReadOnlyList<KwsCandidate> candidates, double threshold)
     {
-        foreach (var c in candidates.Where(c => c.Utc > _lastCandidateUtc).OrderBy(c => c.Utc))
+        foreach (var c in candidates.OrderBy(c => c.Utc))
         {
-            _lastCandidateUtc = c.Utc;
-            if (c.HighestThresholdFired < threshold - 0.001) // thresholds are multiples of 0.05: absorbs float noise
-                Add(rows, new CalibrationRow(Time(c.Utc), "kws", c.Keyword, "≥ " + c.HighestThresholdFired.ToString("0.00", Inv), "below threshold", false));
+            if (_last is { } last && (c.Utc < last.Utc || (c.Utc == last.Utc && c.HighestThresholdFired <= last.HighestThresholdFired)))
+                continue;
+            var row = c.HighestThresholdFired < threshold - 0.001 // thresholds are multiples of 0.05: absorbs float noise
+                ? new CalibrationRow(Time(c.Utc), "kws", c.Keyword, "≥ " + c.HighestThresholdFired.ToString("0.00", Inv), "below threshold", false)
+                : null;
+            var at = _last?.Utc == c.Utc && _lastRow is not null ? IndexOf(rows, _lastRow) : -1;
+            if (at >= 0 && row is not null)
+                rows[at] = row;
+            else if (at >= 0)
+                rows.RemoveAt(at);
+            else if (row is not null && _last?.Utc != c.Utc)
+                Add(rows, row);
+            (_last, _lastRow) = (c, row);
         }
+    }
+
+    private static int IndexOf(IList<CalibrationRow> rows, CalibrationRow row)
+    {
+        for (var i = 0; i < rows.Count; i++)
+            if (ReferenceEquals(rows[i], row))
+                return i;
+        return -1;
     }
 
     /// <summary>Inserts at the top and drops the oldest rows beyond <see cref="MaxRows"/>.</summary>

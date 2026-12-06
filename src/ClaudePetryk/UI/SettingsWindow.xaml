@@ -93,11 +93,6 @@
         </Grid>
         <TextBlock Style="{StaticResource Caption}" Text="Used while Claude Code is closed. 60 seconds at least; applies after a restart." />
 
-        <TextBlock Text="Debugging" Style="{StaticResource Section}" />
-        <CheckBox Content="Save the audio of the last trigger" IsChecked="{Binding DebugSaveLastTrigger}" />
-        <TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                   Text="Warning: this writes the microphone audio around the last “Petryk” to a file under %&#x2060;LOCALAPPDATA%\ClaudePetryk. Leave it off unless you are tuning recognition." />
-
         <DockPanel Margin="0,24,0,0">
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
                 <Button x:Name="SaveButton" Content="Save" IsDefault="True" MinWidth="96" Style="{DynamicResource AccentButtonStyle}" />

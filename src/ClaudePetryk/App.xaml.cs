@@ -162,7 +162,10 @@ public partial class App : Application
         _fingerTimer?.Stop();
         _demo?.Dispose();
         _demoCalibration?.Dispose();
-        _speech?.Dispose();
+        // Bounded: process exit frees the microphone and the native memory anyway, and after SurfaceHung only the exit of
+        // this process unfreezes the taskbar, so a hung audio stack must not hold it (a normal stop takes about 0.2 s).
+        if (_speech is { } speech && !Task.Run(speech.Dispose).Wait(TimeSpan.FromSeconds(2)))
+            Log.Warn("Speech service still stopping after 2 s: exiting anyway");
         _usage?.Dispose();
         _host?.Dispose();
         Log.Info("ClaudePetryk stopped");

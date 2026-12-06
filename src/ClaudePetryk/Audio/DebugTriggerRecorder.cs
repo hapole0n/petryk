@@ -6,7 +6,8 @@ namespace ClaudePetryk.Audio;
 /// <summary>
 /// Debug only, for settings.json "debugSaveLastTrigger" (default off): keeps the last 8 s of 16 kHz audio in memory and,
 /// after <see cref="SaveLast"/>, writes the audio around the trigger to <see cref="DefaultPath"/> (16-bit PCM, overwritten).
-/// Disabled: no buffer is allocated and no file is ever written. audio is never stored otherwise.
+/// Disabled: no buffer is allocated and no file is ever written. audio is never stored otherwise, so turning
+/// the option off stops the recorder and deletes the file (<see cref="Stop"/>, <see cref="DeleteLast"/>).
 /// </summary>
 public sealed class DebugTriggerRecorder
 {
@@ -20,6 +21,7 @@ public sealed class DebugTriggerRecorder
     private readonly Lock _gate = new();
     private long _total; // samples pushed so far
     private (long Start, long End)? _pending;
+    private bool _stopped;
 
     public DebugTriggerRecorder(bool enabled, string? path = null)
     {
@@ -30,15 +32,42 @@ public sealed class DebugTriggerRecorder
 
     public bool Enabled => _ring is not null;
 
-    /// <summary>Completes when the last requested file has been written (tests).</summary>
+    /// <summary>Completes when the last requested file has been written; set under the lock.</summary>
     internal Task Written { get; private set; } = Task.CompletedTask;
+
+    /// <summary>The option was turned off: no file is started from now on. Completes when one already started is written.</summary>
+    public Task Stop()
+    {
+        lock (_gate)
+        {
+            (_stopped, _pending) = (true, null);
+            return Written;
+        }
+    }
+
+    /// <summary>Deletes the recording and a leftover temporary file; an IO error is logged.</summary>
+    public static void DeleteLast(string? path = null)
+    {
+        path ??= DefaultPath;
+        foreach (var file in new[] { path, path + ".tmp" })
+        {
+            try
+            {
+                if (File.Exists(file)) // File.Delete throws when the folder is missing too
+                    File.Delete(file);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Warn($"Debug: could not delete {file}: {e.Message}");
+            }
+        }
+    }
 
     /// <summary>Capture thread: appends to the ring. The file is written on the thread pool, never here.</summary>
     public void Push(ReadOnlySpan<float> mono16k)
     {
         if (_ring is null)
             return;
-        float[]? clip = null;
         lock (_gate)
         {
             var skip = Math.Max(0, mono16k.Length - _ring.Length); // only the newest 8 s fit
@@ -52,13 +81,12 @@ public sealed class DebugTriggerRecorder
             if (_pending is { } p && _total >= p.End)
             {
                 _pending = null;
-                clip = new float[p.End - Math.Max(p.Start, _total - _ring.Length)];
+                var clip = new float[p.End - Math.Max(p.Start, _total - _ring.Length)];
                 for (var i = 0; i < clip.Length; i++)
                     clip[i] = _ring[(int)((p.End - clip.Length + i) % _ring.Length)];
+                WriteLater(clip); // under the lock, so Stop sees every write that was started
             }
         }
-        if (clip is not null)
-            WriteLater(clip);
     }
 
     // A lambda in Push would allocate its closure on every call (the captured local lives in the method scope).
@@ -71,6 +99,8 @@ public sealed class DebugTriggerRecorder
             return;
         lock (_gate)
         {
+            if (_stopped)
+                return;
             var end = _total + (long)(after.TotalSeconds * Rate);
             _pending = (Math.Max(Math.Max(0, _total - (long)(before.TotalSeconds * Rate)), end - _ring.Length), end);
         }

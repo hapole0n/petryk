@@ -7,18 +7,29 @@ namespace ClaudePetryk.Speech;
 public sealed record SpeechModelPaths(string KwsDir, string KeywordsFile, string VadModel, string VoskModelDir)
 {
     public const string KwsModelName = "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01";
-    private const string Beam10 = "-beam10";
+    private const string Beam10 = "-beam10", NoKeywordsName = "claudepetryk-no-keywords.txt";
+
+    /// <summary>An empty keyword list for the spotter itself: each stream brings the keywords with its threshold (<see cref="KeywordEngine"/>).</summary>
+    internal string NoKeywordsFile => Path.Combine(Path.GetDirectoryName(KeywordsFile)!, NoKeywordsName);
 
     /// <summary>
     /// Checks the default model folders and <see cref="AppSettings.VoskModel"/>; null with a problem text when something is
-    /// missing. Writes the embedded keyword list to models\sherpa\claudepetryk-keywords.txt when it is missing or different
-    /// (UTF-8 without BOM: the native side wants a path), and creates the beam-10 copy of uk-v3-nano once (about 130 MB) when
+    /// missing or <see cref="AppSettings.VoskModel"/> is not a plain folder name. Writes the embedded keyword list to
+    /// models\sherpa\claudepetryk-keywords.txt when it is missing or different (UTF-8 without BOM: the native side wants a
+    /// path) and the empty <see cref="NoKeywordsFile"/>, and creates the beam-10 copy of uk-v3-nano once (about 130 MB) when
     /// only the original is there, so call it off the UI thread.
     /// </summary>
     public static SpeechModelPaths? Locate(AppSettings settings, out string? problem) => Locate(settings, AppPaths.ModelsDir, out problem);
 
     internal static SpeechModelPaths? Locate(AppSettings settings, string modelsDir, out string? problem)
     {
+        // A hand-edited settings.json must not point the loader, the beam-10 copy or its clean-up outside models\vosk.
+        if (string.IsNullOrWhiteSpace(settings.VoskModel) || settings.VoskModel is "." or ".."
+            || Path.GetFileName(settings.VoskModel) != settings.VoskModel)
+        {
+            problem = $"Speech model must be a folder name under models\\vosk: {settings.VoskModel}";
+            return null;
+        }
         try
         {
             var sherpa = Path.Combine(modelsDir, "sherpa");
@@ -40,6 +51,9 @@ public sealed record SpeechModelPaths(string KwsDir, string KeywordsFile, string
             }
             var keywords = Path.Combine(sherpa, "claudepetryk-keywords.txt");
             var text = WriteKeywords(keywords);
+            var none = Path.Combine(sherpa, NoKeywordsName); // must exist and be empty: not even a line break (an empty keyword)
+            if (!File.Exists(none) || new FileInfo(none).Length > 0)
+                File.WriteAllBytes(none, []);
             if (UnknownTokens(text, tokens) is { } bad)
             {
                 // The native side exits the process on an unknown token, so this must be caught here.

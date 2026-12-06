@@ -12,10 +12,11 @@ public class SpeechServiceTests : IDisposable
     private readonly FakeSource _source = new();
 
     private string SettingsPath => _dir.File("settings.json");
+    private string DebugPath => Path.Combine(_dir.Path, "debug", "last_trigger.wav");
 
     /// <summary>An empty models folder: the service can never load the pipeline.</summary>
     private SpeechService Create(AppSettings? settings = null) =>
-        new(settings ?? new AppSettings(), _source, SettingsPath, _dir.File("models"), _clock);
+        new(settings ?? new AppSettings(), _source, SettingsPath, _dir.File("models"), _clock, DebugPath);
 
     private ManualTimer Heartbeat => _clock.Timers[0];
 
@@ -99,7 +100,42 @@ public class SpeechServiceTests : IDisposable
         speech.Restart();
         await speech.WhenIdle();
         Assert.Equal(new[] { false, true }, _source.Display);
-        Assert.Equal(1, _source.Restarts);
+        Assert.Equal(new[] { true }, _source.RestartKinds); // after resume: skipped when display on has just opened it
+    }
+
+    [Fact]
+    public async Task A_speech_model_that_fails_to_load_stops_the_source()
+    {
+        using var speech = Create();
+        speech.Apply(new AppSettings { VoskModel = "vosk-model-small-ru-0.22" });
+        await speech.WhenIdle();
+        Assert.Equal((0, 1), (_source.Starts, _source.Stops)); // nothing would hear the audio: the microphone is released
+        Assert.Equal(MicProblem.ModelsMissing, speech.Mic.Problem);
+    }
+
+    [Fact]
+    public async Task With_the_debug_option_off_no_recording_stays_on_disk()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(DebugPath)!);
+        File.WriteAllText(DebugPath, "audio from when the option was on");
+        File.WriteAllText(DebugPath + ".tmp", "an interrupted write");
+        using (var speech = Create())
+        {
+            await speech.WhenIdle();
+            Assert.False(File.Exists(DebugPath) || File.Exists(DebugPath + ".tmp"));
+        }
+
+        using var on = Create(new AppSettings { DebugSaveLastTrigger = true });
+        await on.WhenIdle();
+        File.WriteAllText(DebugPath, "a recording");
+        on.Apply(new AppSettings { DebugSaveLastTrigger = true }); // unchanged: kept
+        await on.WhenIdle();
+        Assert.True(File.Exists(DebugPath));
+        on.Apply(new AppSettings());
+        await on.WhenIdle();
+        for (var wait = Stopwatch.StartNew(); File.Exists(DebugPath) && wait.Elapsed < TimeSpan.FromSeconds(10);)
+            await Task.Delay(10); // deleted once a write under way has finished
+        Assert.False(File.Exists(DebugPath));
     }
 
     internal sealed class FakeSource : IAudioSource
@@ -113,9 +149,17 @@ public class SpeechServiceTests : IDisposable
         public event Action<MicState>? StateChanged;
         public event SamplesHandler? Samples;
 
+        public int Stops { get; private set; }
+        public List<bool> RestartKinds { get; } = []; // afterResume of each Restart
+
         public void Start() => Starts++;
+        public void Stop() => Stops++;
         public void SetDisplayOn(bool on) => Display.Add(on);
-        public void Restart() => Restarts++;
+        public void Restart(bool afterResume = false)
+        {
+            Restarts++;
+            RestartKinds.Add(afterResume);
+        }
         public void Dispose() => Disposed = true;
 
         public void Raise(MicState state)

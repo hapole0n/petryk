@@ -6,7 +6,10 @@ namespace ClaudePetryk.UI;
 /// <summary>One entry of a settings combo box: what it shows and the value it saves.</summary>
 public sealed record Choice(string Label, string? Value);
 
-/// <summary>The settings the window edits, copied out of <see cref="AppSettings"/> and back with range checks (user input).</summary>
+/// <summary>
+/// The settings the window edits, copied out of <see cref="AppSettings"/> and back with range checks (user input). The debug
+/// recording is not here: it is an explicit settings.json option only, and a save keeps its value.
+/// </summary>
 public sealed class SettingsForm
 {
     public const string UkrainianModel = "vosk-model-small-uk-v3-nano-beam10", RussianModel = "vosk-model-small-ru-0.22";
@@ -21,7 +24,8 @@ public sealed class SettingsForm
     public double FingerMaxSeconds { get; set; }
     public double FingerCooldownSeconds { get; set; }
     public int UsagePollSeconds { get; set; }
-    public bool DebugSaveLastTrigger { get; set; }
+
+    private int? _openedSensitivity; // what From read: the Microphone test's slider may have saved a newer value since
 
     /// <summary><paramref name="devices"/>: the active capture devices (<see cref="CaptureDevices.ListActive"/>).</summary>
     public static SettingsForm From(AppSettings s, IReadOnlyList<CaptureDevice> devices)
@@ -41,14 +45,16 @@ public sealed class SettingsForm
             FingerMaxSeconds = s.FingerMaxSeconds,
             FingerCooldownSeconds = s.FingerCooldownSeconds,
             UsagePollSeconds = s.UsagePollSeconds,
-            DebugSaveLastTrigger = s.DebugSaveLastTrigger,
+            _openedSensitivity = s.KwsSensitivity,
         };
     }
 
-    /// <summary>Writes the form into <paramref name="s"/>, clamped; NaN or infinity keeps the old value. Other settings stay.</summary>
+    /// <summary>Writes the form into <paramref name="s"/>, clamped; NaN or infinity keeps the old value. Other settings stay, and
+    /// so does the sensitivity unless it was changed here.</summary>
     public void ApplyTo(AppSettings s)
     {
-        s.KwsSensitivity = Math.Clamp(KwsSensitivity, KwsThreshold.MinSensitivity, KwsThreshold.MaxSensitivity);
+        if (KwsSensitivity != _openedSensitivity)
+            s.KwsSensitivity = Math.Clamp(KwsSensitivity, KwsThreshold.MinSensitivity, KwsThreshold.MaxSensitivity);
         if (Microphone is not null)
             s.MicrophoneDeviceId = Microphone.Value;
         if (SpeechModel?.Value is { } model)
@@ -57,7 +63,6 @@ public sealed class SettingsForm
         s.FingerMaxSeconds = Clamp(FingerMaxSeconds, 5, 600, s.FingerMaxSeconds);
         s.FingerCooldownSeconds = Clamp(FingerCooldownSeconds, 0, 30, s.FingerCooldownSeconds);
         s.UsagePollSeconds = Math.Clamp(UsagePollSeconds, 60, 3600); // never more often than once a minute
-        s.DebugSaveLastTrigger = DebugSaveLastTrigger;
     }
 
     /// <summary>

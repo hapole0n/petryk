@@ -263,6 +263,67 @@ public class MicrophoneCaptureTests
     }
 
     [Fact]
+    public async Task A_stream_that_dies_right_after_each_open_backs_off_until_one_lives_30_s()
+    {
+        using var mic = Create();
+        mic.Start();
+        await mic.WhenIdle();
+        var delays = new List<double>();
+        for (var i = 0; i < 4; i++)
+        {
+            mic.OnLost(null, "AUDCLNT_E_RESOURCES_INVALIDATED");
+            await mic.WhenIdle();
+            delays.Add(Retry.Due.TotalSeconds);
+            await Fire(mic); // opens fine, and dies again at once
+            Assert.True(mic.State.Listening);
+        }
+        Assert.Equal(new double[] { 1, 2, 5, 10 }, delays);
+
+        _clock.Now += MicrophoneCapture.StableFor; // this time it lived 30 s: a fresh loss
+        mic.OnLost(null, "unplugged");
+        await mic.WhenIdle();
+        Assert.Equal(TimeSpan.FromSeconds(1), Retry.Due);
+    }
+
+    [Fact]
+    public async Task Stop_releases_until_the_next_start()
+    {
+        using var mic = Create();
+        _results.Enqueue(NotFound);
+        mic.Start();
+        await mic.WhenIdle();
+        mic.Stop();
+        await mic.WhenIdle();
+        Assert.Equal(new MicState(null, false, MicProblem.None, null), mic.State);
+        Assert.Equal(Timeout.InfiniteTimeSpan, Retry.Due);
+        await Fire(mic); // a retry already on its way opens nothing
+        Assert.Equal(1, _opens);
+
+        mic.Start();
+        await mic.WhenIdle();
+        Assert.Equal((2, true), (_opens, mic.State.Listening));
+        mic.Stop();
+        await mic.WhenIdle();
+        Assert.Equal(new MicState("Microphone Array", false, MicProblem.None, null), mic.State);
+    }
+
+    [Fact]
+    public async Task A_resume_restart_skips_a_stream_the_display_opened_moments_ago()
+    {
+        using var mic = Create();
+        mic.Start();
+        await mic.WhenIdle();
+        mic.Restart(afterResume: true); // display on opened it just now
+        await mic.WhenIdle();
+        Assert.Equal(1, _opens);
+
+        _clock.Now += MicrophoneCapture.FreshOpen;
+        mic.Restart(afterResume: true);
+        await mic.WhenIdle();
+        Assert.Equal((2, true), (_opens, mic.State.Listening));
+    }
+
+    [Fact]
     public async Task Access_denied_retries_every_60_s()
     {
         using var mic = Create();
@@ -407,6 +468,28 @@ public class DebugTriggerRecorderTests
         for (var n = 0; n < clip.Length; n++)
             Assert.True(Math.Abs(clip[n] - expected[3 * Rate + n]) <= 1.5f / 32768, $"sample {n}");
         Assert.False(File.Exists(path + ".tmp"));
+    }
+
+    [Fact]
+    public async Task Stop_lets_a_write_under_way_finish_and_starts_none_after_it()
+    {
+        using var dir = new TempDir();
+        var path = Path.Combine(dir.Path, "debug", "last_trigger.wav");
+        var recorder = new DebugTriggerRecorder(enabled: true, path);
+        var block = new float[160];
+        recorder.SaveLast(TimeSpan.Zero, TimeSpan.FromMilliseconds(10));
+        recorder.Push(block); // the clip is complete: its write starts
+        recorder.SaveLast(TimeSpan.Zero, TimeSpan.FromMilliseconds(10)); // a second one, pending
+        await recorder.Stop();
+        Assert.True(File.Exists(path));
+
+        DebugTriggerRecorder.DeleteLast(path);
+        recorder.Push(block); // would complete the pending clip
+        recorder.SaveLast(TimeSpan.Zero, TimeSpan.Zero);
+        recorder.Push(block);
+        await recorder.Written;
+        Assert.False(File.Exists(path));
+        DebugTriggerRecorder.DeleteLast(path); // nothing there: no error
     }
 
     [Fact]
