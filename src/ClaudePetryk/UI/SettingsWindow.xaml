@@ -36,11 +36,11 @@
                 <ColumnDefinition Width="44" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="Keyword sensitivity" Style="{StaticResource Field}" />
-            <Slider x:Name="Sensitivity" Grid.Column="1" Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1"
-                    TickFrequency="0.05" IsSnapToTickEnabled="True" VerticalAlignment="Center"
+            <Slider x:Name="Sensitivity" Grid.Column="1" Minimum="1" Maximum="10" SmallChange="1" LargeChange="1"
+                    TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"
                     Value="{Binding KwsSensitivity}" AutomationProperties.Name="Keyword sensitivity" />
             <TextBlock Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right"
-                       Text="{Binding Value, ElementName=Sensitivity, StringFormat=0.00}" />
+                       Text="{Binding Value, ElementName=Sensitivity, StringFormat=0}" />
         </Grid>
         <TextBlock Style="{StaticResource Caption}" Text="Higher catches a quieter or less clear “Petryk”, but raises more false alarms." />
 

@@ -35,6 +35,11 @@ public static partial class Program
             AttachParentConsole();
             return Audio.DevMic.Run(args[1..], Console.Out);
         }
+        if (args is ["--kws-file", ..])
+        {
+            AttachParentConsole();
+            return Speech.DevKwsFile.Run(args[1..], Console.Out);
+        }
 
         var restarted = args is [.., RestartedFlag];
         if (restarted)

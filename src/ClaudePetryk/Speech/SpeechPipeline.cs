@@ -1,0 +1,629 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using ClaudePetryk.Infrastructure;
+using SherpaOnnx;
+
+namespace ClaudePetryk.Speech;
+
+/// <param name="Source">kws | vosk-partial | vosk-final</param>
+/// <param name="Keyword">The matched token only (e.g. PATRICK or петрику), never the surrounding speech.</param>
+/// <param name="Confidence">Vosk's word confidence for vosk-final; null otherwise (the spotter gives no score).</param>
+public sealed record WakeWordEvent(DateTimeOffset Utc, string Source, string Keyword, double? Confidence);
+
+/// <summary>A keyword spotter hit in calibration: the highest of the thresholds (0.20/0.40/0.50 and the current one) that fired.</summary>
+public sealed record KwsCandidate(DateTimeOffset Utc, string Keyword, double HighestThresholdFired);
+
+/// <param name="LevelDbfs">RMS level of the last 100 ms.</param>
+/// <param name="PeakDbfs">Peak of the last 100 ms.</param>
+/// <param name="LivePartialText">What Vosk hears right now: for the screen only, never logged or stored.</param>
+public sealed record SpeechTelemetry(double LevelDbfs, double PeakDbfs, bool Speech, IReadOnlyList<KwsCandidate> RecentCandidates, string? LivePartialText);
+
+/// <summary>
+/// The wake-word detector of docs/KWS_BENCHMARK.md 4.1, with the benchmark's settings: on one 16 kHz stream in 20 ms blocks,
+/// the sherpa-onnx keyword spotter takes every block, Silero VAD gives speech on/off, and the Vosk recognizer (full language
+/// model) is fed only while the VAD hears speech, starting with the 0.5 s before it, flushed 0.3 s after it ends, partial
+/// results every 100 ms. A word = a spotter hit or a Vosk word that matches <see cref="KeywordMatcher"/>; words closer than 2 s
+/// are one event. Runs on its own thread (below normal priority); all events are raised there. The audio waits in a ring of
+/// about 10 s; nothing is written to disk and no recognized text is logged.
+/// </summary>
+public sealed class SpeechPipeline : IDisposable
+{
+    public const int SampleRate = 16000;
+    internal const string KwsSource = "kws", VoskPartialSource = "vosk-partial", VoskFinalSource = "vosk-final";
+    internal const int Block = SampleRate / 50;      // 20 ms, the benchmark's chunk
+    private const int PreRollBlocks = 25;            // 0.5 s fed to Vosk before the speech start
+    private const int Hangover = SampleRate * 3 / 10; // 0.3 s of VAD silence, then the utterance is flushed
+    private const int PartialEvery = 5;              // a Vosk partial result every 100 ms of fed audio
+    private const int WakeEvery = SampleRate / 10;   // the thread wakes for every 100 ms of audio
+    // A Vosk recognizer keeps the parts of its lookahead graph it has expanded until it is freed: 24 min of TV speech grew
+    // the process from 240 to 511 MB. A new recognizer at the first utterance end after 10 s of decoding kept it under
+    // 315 MB for 27 % more CPU on that stream (after every utterance: 300 MB, +56 %; after 30 s: 335 MB, +15 %).
+    private const long RecycleAfter = 10L * SampleRate; // samples a recognizer decodes before it is replaced
+    private const int MaxCandidates = 10;
+    private static readonly double[] CalibrationThresholds = [0.20, 0.40, 0.50];
+
+    private readonly SpeechModelPaths _models;
+    private readonly TimeProvider _time;
+    private readonly AudioRing _ring = new(10 * SampleRate);
+    private readonly AutoResetEvent _wake = new(false);
+    private readonly Thread? _thread;
+    private readonly VoiceActivityDetector _vad;
+    private readonly nint _voskModel;
+    private readonly short[] _shorts = new short[Block];
+    private readonly short[] _preRoll = new short[PreRollBlocks * Block];
+    private readonly List<Spotter> _extra = [];
+    private readonly List<KwsCandidate> _candidates = [];
+    private Spotter _main;
+    private nint _rec;
+    private char[] _chars = new char[1024];
+
+    // Settings changed from other threads, applied on the pipeline thread.
+    private volatile int _wantSensitivity;
+    private volatile bool _wantCalibration;
+    private volatile bool _stopping;
+    private int _sensitivity;
+    private bool _calibrating;
+    private long _pushedSinceWake; // producer only
+
+    // Stream state (pipeline thread).
+    private long _pos;              // samples processed
+    private bool _speech;
+    private bool _open;             // Vosk gate
+    private int _quiet;             // samples of VAD silence while the gate is open
+    private int _preStart, _preCount;
+    private long _voskFed, _voskOffset; // samples the current recognizer got; stream position of its time 0
+    private int _voskChunks, _partialHits;
+    private MergeWindow _merge;
+    private long _candidateAt = long.MinValue;
+    private string? _livePartial;
+    private double _sumSquares, _peak;
+    private int _meterSamples, _meterBlocks;
+    private int _errors, _handlerErrors;
+    private long _allocated;
+
+    /// <summary>Loads the models (about 1-2 s, so construct it off the UI thread) and starts the thread. Throws when a model
+    /// cannot be loaded.</summary>
+    public SpeechPipeline(SpeechModelPaths models, int sensitivity, TimeProvider time) : this(models, sensitivity, time, startThread: true) { }
+
+    /// <summary>startThread false: nothing runs by itself; the caller drives <see cref="ProcessDirect"/> (the --kws-file tool).</summary>
+    internal SpeechPipeline(SpeechModelPaths models, int sensitivity, TimeProvider time, bool startThread)
+    {
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        (_models, _time) = (models, time);
+        _sensitivity = _wantSensitivity = Math.Clamp(sensitivity, 1, 10);
+        _main = new Spotter(models, ThresholdFor(_sensitivity));
+        try
+        {
+            var c = new VadModelConfig();
+            c.SileroVad.Model = models.VadModel;
+            c.SileroVad.Threshold = 0.5f;
+            c.SileroVad.MinSilenceDuration = 0.3f;
+            c.SileroVad.MinSpeechDuration = 0.25f;
+            c.SileroVad.MaxSpeechDuration = 8f;
+            c.SileroVad.WindowSize = 512;
+            c.SampleRate = SampleRate;
+            c.NumThreads = 1;
+            c.Provider = "cpu";
+            c.Debug = 0;
+            _vad = new VoiceActivityDetector(c, 60);
+            VoskNative.vosk_set_log_level(-1);
+            _voskModel = VoskNative.vosk_model_new(models.VoskModelDir);
+            if (_voskModel == 0)
+                throw new InvalidOperationException($"Vosk could not load {models.VoskModelDir}");
+            BeginStream();
+        }
+        catch
+        {
+            DisposeEngines();
+            throw;
+        }
+        Log.Info($"Speech pipeline ready in {started.Elapsed.TotalSeconds:0.0} s: KWS threshold {_main.Threshold:0.00} "
+            + $"(sensitivity {_sensitivity}), Vosk {Path.GetFileName(models.VoskModelDir)}");
+        if (startThread)
+        {
+            _thread = new Thread(Run) { Name = "Speech pipeline", IsBackground = true, Priority = ThreadPriority.BelowNormal };
+            _thread.Start();
+        }
+    }
+
+    /// <summary>A word; events closer than 2 s are merged into the first.</summary>
+    public event Action<WakeWordEvent>? WordDetected;
+
+    /// <summary>Silero VAD: speech started (true) or ended (false).</summary>
+    public event Action<bool>? SpeechChanged;
+
+    /// <summary>About 10 times a second while <see cref="Calibration"/> is on.</summary>
+    public event Action<SpeechTelemetry>? Telemetry;
+
+    /// <summary>Every detection before the 2 s merge, with the stream position (developer tool and tests).</summary>
+    internal event Action<Detection>? Detected;
+
+    /// <summary>Extra spotters at 0.20/0.40/0.50 and <see cref="Telemetry"/>, only while on (each spotter costs about 0.5 % CPU).</summary>
+    public bool Calibration
+    {
+        get => _wantCalibration;
+        set { _wantCalibration = value; _wake.Set(); }
+    }
+
+    /// <summary>Samples processed so far; read it inside an event handler for the stream position of the event.</summary>
+    internal long SamplesProcessed => Volatile.Read(ref _pos);
+
+    /// <summary>Samples lost because the thread fell more than 10 s behind (pipeline thread).</summary>
+    internal long Dropped => _ring.Dropped;
+
+    /// <summary>Bytes the pipeline thread has allocated, updated at every wake-up (developer tool).</summary>
+    internal long AllocatedBytes => Volatile.Read(ref _allocated);
+
+    /// <summary>The KWS threshold for a sensitivity of 1..10 (docs/KWS_BENCHMARK.md 4.3): 0.55 - 0.05 x s, 5 = 0.30.</summary>
+    internal static double ThresholdFor(int sensitivity) => Math.Round(0.55 - 0.05 * Math.Clamp(sensitivity, 1, 10), 2);
+
+    /// <summary>Capture thread: copies the samples (16 kHz mono, -1..1) into the ring; never blocks.</summary>
+    public void Push(ReadOnlySpan<float> mono16k)
+    {
+        if (_stopping)
+            return;
+        _ring.Write(mono16k);
+        _pushedSinceWake += mono16k.Length;
+        if (_pushedSinceWake >= WakeEvery)
+        {
+            _pushedSinceWake = 0;
+            _wake.Set();
+        }
+    }
+
+    /// <summary>1..10; the spotter is recreated on the pipeline thread (a few ms).</summary>
+    public void SetSensitivity(int sensitivity)
+    {
+        _wantSensitivity = Math.Clamp(sensitivity, 1, 10);
+        _wake.Set();
+    }
+
+    public void Dispose()
+    {
+        if (_stopping)
+            return;
+        _stopping = true;
+        if (_thread is null)
+        {
+            DisposeEngines();
+            return;
+        }
+        _wake.Set(); // the event is never disposed: Push may still be running on the capture thread
+        if (Thread.CurrentThread != _thread && !_thread.Join(TimeSpan.FromSeconds(5)))
+            Log.Warn("Speech pipeline thread did not stop within 5 s");
+    }
+
+    private void Run()
+    {
+        var block = new float[Block];
+        long dropped = 0;
+        try
+        {
+            while (!_stopping)
+            {
+                _wake.WaitOne();
+                try
+                {
+                    ApplyChanges();
+                    while (!_stopping && _ring.TryRead(block))
+                        ProcessBlock(block, Block);
+                }
+                catch (Exception e)
+                {
+                    if (Log.Sample(ref _errors))
+                        Log.Error("Speech pipeline error", e);
+                }
+                if (_ring.Dropped != dropped)
+                {
+                    Log.Warn($"Speech pipeline fell behind: {(_ring.Dropped - dropped) * 1000 / SampleRate} ms of audio dropped");
+                    dropped = _ring.Dropped;
+                }
+                Volatile.Write(ref _allocated, GC.GetAllocatedBytesForCurrentThread());
+            }
+        }
+        finally
+        {
+            DisposeEngines();
+        }
+    }
+
+    private void ApplyChanges()
+    {
+        if (_wantSensitivity != _sensitivity)
+        {
+            _sensitivity = _wantSensitivity;
+            var old = _main;
+            _main = new Spotter(_models, ThresholdFor(_sensitivity)); // the old one stays if this throws
+            old.Dispose();
+            Log.Info($"KWS threshold {_main.Threshold:0.00} (sensitivity {_sensitivity})");
+        }
+        if (_wantCalibration == _calibrating)
+            return;
+        _calibrating = _wantCalibration;
+        foreach (var s in _extra)
+            s.Dispose();
+        _extra.Clear();
+        _candidates.Clear();
+        (_sumSquares, _peak, _meterSamples, _meterBlocks, _livePartial) = (0, 0, 0, 0, null);
+        if (_calibrating)
+            foreach (var threshold in CalibrationThresholds)
+                _extra.Add(new Spotter(_models, threshold));
+    }
+
+    /// <summary>Developer tool: processes one block (or the shorter last piece of a file) on the caller's thread.</summary>
+    internal void ProcessDirect(float[] block, int length) => ProcessBlock(block, length);
+
+    private void ProcessBlock(float[] block, int n)
+    {
+        var input = n == block.Length ? block : block[..n]; // only the last piece of a file is shorter
+        Volatile.Write(ref _pos, _pos + n);
+        if (_main.Feed(input) is { } keyword)
+        {
+            Candidate(_main.Threshold, keyword);
+            Detect(KwsSource, keyword, _pos, null, null);
+        }
+        foreach (var s in _extra)
+            if (s.Feed(input) is { } k)
+                Candidate(s.Threshold, k);
+
+        _vad.AcceptWaveform(input);
+        while (!_vad.IsEmpty())
+            _vad.Pop(); // the segments are not needed, only the speech flag
+        var speech = _vad.IsSpeechDetected();
+        if (speech != _speech)
+        {
+            _speech = speech;
+            Raise(SpeechChanged, speech);
+        }
+
+        for (var i = 0; i < n; i++)
+            _shorts[i] = (short)Math.Clamp(MathF.Round(input[i] * 32768f), short.MinValue, short.MaxValue);
+        Gate(speech, n);
+
+        if (_calibrating)
+            Meter(input);
+    }
+
+    /// <summary>The benchmark's VoskGate: Vosk hears the speech plus 0.5 s before it; 0.3 s after the VAD says silence the
+    /// utterance is flushed.</summary>
+    private void Gate(bool speech, int n)
+    {
+        if (!_open && speech)
+        {
+            _open = true;
+            _quiet = 0;
+            _voskOffset = _pos - n - _preCount * Block - _voskFed; // stream position of the recognizer's time 0
+            for (var i = 0; i < _preCount; i++)
+                VoskFeed(_preRoll.AsSpan((_preStart + i) % PreRollBlocks * Block, Block));
+            _preCount = 0;
+        }
+        if (_open)
+        {
+            VoskFeed(_shorts.AsSpan(0, n));
+            _quiet = speech ? 0 : _quiet + n;
+            if (_quiet >= Hangover)
+            {
+                Final(VoskNative.vosk_recognizer_final_result(_rec));
+                _open = false;
+                Recycle();
+            }
+            return;
+        }
+        if (n != Block)
+            return; // the short last piece of a file is never needed as pre-roll
+        if (_preCount == PreRollBlocks)
+            _preStart = (_preStart + 1) % PreRollBlocks;
+        else
+            _preCount++;
+        _shorts.CopyTo(_preRoll, (_preStart + _preCount - 1) % PreRollBlocks * Block);
+    }
+
+    private void VoskFeed(ReadOnlySpan<short> samples)
+    {
+        _voskFed += samples.Length;
+        var partial = ++_voskChunks % PartialEvery == 0;
+        var r = VoskNative.vosk_recognizer_accept_waveform_s(_rec, samples, samples.Length);
+        if (r < 0)
+            throw new InvalidOperationException("Vosk failed to decode");
+        if (r > 0)
+        {
+            Final(VoskNative.vosk_recognizer_result(_rec));
+            Recycle(); // Vosk found the end of an utterance inside a long stretch of speech
+        }
+        else if (partial)
+            Partial(VoskNative.vosk_recognizer_partial_result(_rec));
+    }
+
+    /// <summary>At an utterance end: a new recognizer once this one has decoded <see cref="RecycleAfter"/>; the next sample
+    /// fed is its time 0.</summary>
+    private void Recycle()
+    {
+        if (_voskFed < RecycleAfter)
+            return;
+        NewRecognizer();
+        _voskOffset += _voskFed;
+        _voskFed = 0;
+    }
+
+    /// <summary>Creates the new recognizer before freeing the old one: if Vosk fails, the old one stays (never a null handle).</summary>
+    private void NewRecognizer()
+    {
+        var rec = VoskNative.vosk_recognizer_new(_voskModel, SampleRate);
+        if (rec == 0)
+            throw new InvalidOperationException("Vosk could not create a recognizer");
+        VoskNative.vosk_recognizer_set_words(rec, 1); // word list with times and confidences in final results
+        if (_rec != 0)
+            VoskNative.vosk_recognizer_free(_rec);
+        _rec = rec;
+    }
+
+    // Partial results arrive long before the utterance-final one; report each occurrence of the name once per utterance.
+    private void Partial(nint json)
+    {
+        var reader = new Utf8JsonReader(Utf8(json));
+        while (reader.Read())
+        {
+            if (reader.TokenType != JsonTokenType.PropertyName || !reader.ValueTextEquals("partial"u8) || !reader.Read())
+                continue;
+            var text = CopyString(ref reader);
+            if (_calibrating)
+                _livePartial = text.ToString();
+            var count = KeywordMatcher.Count(text);
+            for (var i = _partialHits; i < count; i++)
+                Detect(VoskPartialSource, KeywordMatcher.Nth(text, i)!, _pos, null, null);
+            _partialHits = Math.Max(_partialHits, count);
+            return;
+        }
+    }
+
+    // {"result": [{"conf": .., "end": .., "start": .., "word": ".."}, ...], "text": ".."}
+    private void Final(nint json)
+    {
+        _partialHits = 0;
+        var reader = new Utf8JsonReader(Utf8(json));
+        double? conf = null, end = null;
+        string? keyword = null;
+        while (reader.Read())
+        {
+            switch (reader.TokenType)
+            {
+                case JsonTokenType.StartObject:
+                    (conf, end, keyword) = (null, null, null);
+                    break;
+                case JsonTokenType.EndObject when keyword is not null:
+                    Detect(VoskFinalSource, keyword, _pos, conf, end + (double)_voskOffset / SampleRate);
+                    keyword = null;
+                    break;
+                case JsonTokenType.PropertyName when reader.ValueTextEquals("word"u8) && reader.Read():
+                    keyword = KeywordMatcher.Nth(CopyString(ref reader), 0);
+                    break;
+                case JsonTokenType.PropertyName when reader.ValueTextEquals("conf"u8) && reader.Read():
+                    conf = reader.GetDouble();
+                    break;
+                case JsonTokenType.PropertyName when reader.ValueTextEquals("end"u8) && reader.Read():
+                    end = reader.GetDouble();
+                    break;
+                case JsonTokenType.PropertyName when _calibrating && reader.ValueTextEquals("text"u8) && reader.Read():
+                    _livePartial = reader.GetString();
+                    break;
+            }
+        }
+    }
+
+    private static unsafe ReadOnlySpan<byte> Utf8(nint json) =>
+        json == 0 ? default : MemoryMarshal.CreateReadOnlySpanFromNullTerminated((byte*)json);
+
+    private ReadOnlySpan<char> CopyString(ref Utf8JsonReader reader)
+    {
+        var max = reader.HasValueSequence ? (int)reader.ValueSequence.Length : reader.ValueSpan.Length; // UTF-8 bytes >= chars
+        if (_chars.Length < max)
+            _chars = new char[Math.Max(max, 2 * _chars.Length)];
+        return _chars.AsSpan(0, reader.CopyString(_chars));
+    }
+
+    private void Detect(string source, string keyword, long position, double? confidence, double? endSeconds)
+    {
+        Raise(Detected, new Detection(source, keyword, position, confidence, endSeconds));
+        if (_merge.IsNew(position))
+            Raise(WordDetected, new WakeWordEvent(_time.GetUtcNow(), source, keyword, confidence));
+    }
+
+    // Spotters at different thresholds fire on the same word within a decode step or two: one candidate per second.
+    private void Candidate(double threshold, string keyword)
+    {
+        if (!_calibrating)
+            return;
+        if (_candidates.Count > 0 && _pos - _candidateAt <= SampleRate)
+        {
+            var last = _candidates[^1];
+            if (threshold > last.HighestThresholdFired)
+                _candidates[^1] = last with { HighestThresholdFired = threshold };
+            return;
+        }
+        _candidateAt = _pos;
+        _candidates.Add(new KwsCandidate(_time.GetUtcNow(), keyword, threshold));
+        if (_candidates.Count > MaxCandidates)
+            _candidates.RemoveAt(0);
+    }
+
+    private void Meter(float[] input)
+    {
+        foreach (var x in input)
+        {
+            _sumSquares += x * x;
+            _peak = Math.Max(_peak, Math.Abs(x));
+        }
+        _meterSamples += input.Length;
+        if (++_meterBlocks < 5)
+            return;
+        static double Dbfs(double v) => v > 1e-5 ? 20 * Math.Log10(v) : -100;
+        Raise(Telemetry, new SpeechTelemetry(Dbfs(Math.Sqrt(_sumSquares / _meterSamples)), Dbfs(_peak), _speech,
+            _candidates.ToArray(), _livePartial));
+        (_sumSquares, _peak, _meterSamples, _meterBlocks) = (0, 0, 0, 0);
+    }
+
+    private void Raise<T>(Action<T>? handler, T arg)
+    {
+        if (handler is null)
+            return;
+        try
+        {
+            handler(arg);
+        }
+        catch (Exception e)
+        {
+            if (Log.Sample(ref _handlerErrors))
+                Log.Error("Speech event handler failed", e);
+        }
+    }
+
+    /// <summary>A fresh stream (developer tool: one per file, like the benchmark): new spotter streams and recognizer,
+    /// VAD and gate reset, position 0.</summary>
+    internal void BeginStream()
+    {
+        _main.NewStream();
+        foreach (var s in _extra)
+            s.NewStream();
+        _vad.Reset();
+        NewRecognizer();
+        (_pos, _speech, _open, _quiet, _preStart, _preCount) = (0, false, false, 0, 0, 0);
+        (_voskFed, _voskOffset, _voskChunks, _partialHits) = (0, 0, 0, 0);
+        _merge = default;
+    }
+
+    /// <summary>Developer tool, end of a file as in the benchmark: Vosk's final result, then 0.5 s of silence through the
+    /// spotter to push its last frames out, and the VAD flushed.</summary>
+    internal void EndStream()
+    {
+        Final(VoskNative.vosk_recognizer_final_result(_rec));
+        var tail = new float[SampleRate / 2];
+        if (_main.Finish(tail) is { } keyword)
+            Detect(KwsSource, keyword, _pos + tail.Length, null, null);
+        _vad.Flush();
+        while (!_vad.IsEmpty())
+            _vad.Pop();
+    }
+
+    private void DisposeEngines()
+    {
+        _main?.Dispose();
+        foreach (var s in _extra)
+            s.Dispose();
+        _vad?.Dispose();
+        if (_rec != 0)
+            VoskNative.vosk_recognizer_free(_rec);
+        if (_voskModel != 0)
+            VoskNative.vosk_model_free(_voskModel);
+        _rec = 0;
+    }
+}
+
+/// <summary>One detection before the merge. Position = stream samples when it was reported; EndSeconds = Vosk's word end.</summary>
+internal readonly record struct Detection(string Source, string Keyword, long Position, double? Confidence, double? EndSeconds);
+
+/// <summary>Events closer than 2 s chain into one, like bench_eval.py's merge: a gap of more than 2 s starts a new event.</summary>
+internal struct MergeWindow
+{
+    private long _last;
+    private bool _any;
+
+    public bool IsNew(long position)
+    {
+        var fresh = !_any || position - _last > 2 * SpeechPipeline.SampleRate;
+        (_any, _last) = (true, position);
+        return fresh;
+    }
+}
+
+/// <summary>A sherpa-onnx keyword spotter at one threshold with its stream (the benchmark's Kws, one pass).</summary>
+internal sealed class Spotter : IDisposable
+{
+    private static readonly FieldInfo? HandleField = typeof(KeywordSpotter).GetField("_handle", BindingFlags.Instance | BindingFlags.NonPublic);
+    private readonly KeywordSpotter _kws;
+    private readonly nint _native; // for the allocation-free result check; 0 = use the wrapper's GetResult
+    private OnlineStream _stream;
+
+    public Spotter(SpeechModelPaths models, double threshold)
+    {
+        Threshold = threshold;
+        var c = new KeywordSpotterConfig();
+        c.FeatConfig.SampleRate = SpeechPipeline.SampleRate;
+        c.FeatConfig.FeatureDim = 80;
+        c.ModelConfig.Transducer.Encoder = models.KwsFile("encoder");
+        c.ModelConfig.Transducer.Decoder = models.KwsFile("decoder");
+        c.ModelConfig.Transducer.Joiner = models.KwsFile("joiner");
+        c.ModelConfig.Tokens = Path.Combine(models.KwsDir, "tokens.txt");
+        c.ModelConfig.Provider = "cpu";
+        c.ModelConfig.NumThreads = 1; // 2 threads spin-wait between chunks: 13x the CPU (ENGINES.md)
+        c.ModelConfig.Debug = 0;
+        c.MaxActivePaths = 4;
+        c.NumTrailingBlanks = 1;
+        c.KeywordsScore = 1.0f;
+        c.KeywordsThreshold = (float)threshold;
+        c.KeywordsFile = models.KeywordsFile;
+        _kws = new KeywordSpotter(c);
+        _native = HandleField?.GetValue(_kws) is HandleRef h ? h.Handle : 0;
+        _stream = _kws.CreateStream();
+    }
+
+    public double Threshold { get; }
+
+    public void NewStream()
+    {
+        _stream.Dispose();
+        _stream = _kws.CreateStream();
+    }
+
+    /// <summary>Feeds the samples and decodes what is ready; the first keyword that fired, or null.</summary>
+    public string? Feed(float[] samples)
+    {
+        _stream.AcceptWaveform(SpeechPipeline.SampleRate, samples);
+        return Decode();
+    }
+
+    /// <summary>The last samples of a stream (end of a file).</summary>
+    public string? Finish(float[] tail)
+    {
+        _stream.AcceptWaveform(SpeechPipeline.SampleRate, tail);
+        _stream.InputFinished();
+        return Decode();
+    }
+
+    private string? Decode()
+    {
+        string? first = null;
+        while (_kws.IsReady(_stream))
+        {
+            _kws.Decode(_stream);
+            if (Keyword() is not { } keyword)
+                continue;
+            _kws.Reset(_stream); // required right after every detection
+            first ??= keyword;
+        }
+        return first;
+    }
+
+    private string? Keyword()
+    {
+        if (_native == 0)
+            return _kws.GetResult(_stream).Keyword is { Length: > 0 } k ? k : null;
+        var result = SherpaNative.SherpaOnnxGetKeywordResult(_native, _stream.Handle);
+        try
+        {
+            var keyword = result == 0 ? 0 : Marshal.ReadIntPtr(result); // SherpaOnnxKeywordResult.keyword
+            return keyword == 0 || Marshal.ReadByte(keyword) == 0 ? null : Marshal.PtrToStringUTF8(keyword);
+        }
+        finally
+        {
+            if (result != 0)
+                SherpaNative.SherpaOnnxDestroyKeywordResult(result);
+        }
+    }
+
+    public void Dispose()
+    {
+        _stream.Dispose();
+        _kws.Dispose();
+    }
+}

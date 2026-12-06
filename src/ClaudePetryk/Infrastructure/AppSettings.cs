@@ -1,13 +1,23 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace ClaudePetryk.Infrastructure;
 
 /// <summary>User settings (%APPDATA%\ClaudePetryk\settings.json, camelCase keys).</summary>
 public sealed class AppSettings
 {
+    private int _kwsSensitivity = 5;
+
     /// <summary>MMDevice ID of the capture device; null = auto-detect the built-in microphone.</summary>
     public string? MicrophoneDeviceId { get; set; }
-    public double KwsSensitivity { get; set; } = 0.5;
+
+    /// <summary>Wake-word sensitivity 1..10 (KWS threshold 0.55 - 0.05 x s); values outside are clamped.</summary>
+    [JsonConverter(typeof(SensitivityConverter))]
+    public int KwsSensitivity { get => _kwsSensitivity; set => _kwsSensitivity = Math.Clamp(value, 1, 10); }
+
+    /// <summary>Folder under models\vosk with the Vosk recognizer (docs/KWS_BENCHMARK.md 4.1; ru-0.22 for a Russian home).</summary>
+    public string VoskModel { get; set; } = "vosk-model-small-uk-v3-nano-beam10";
+
     public double FingerHoldSeconds { get; set; } = 3;
     public double FingerMaxSeconds { get; set; } = 60;
     public double FingerCooldownSeconds { get; set; } = 1;
@@ -65,5 +75,26 @@ public sealed class AppSettings
     {
         try { File.Copy(from, to, overwrite: true); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn($"Could not back up {from}: {e.Message}"); }
+    }
+
+    /// <summary>
+    /// Phase 2 files stored the sensitivity as a fraction 0..1 (default 0.5): a fraction below 1 reads as round(1 + 9 v).
+    /// A whole number is the 1..10 scale, so 1 stays the lowest setting. Like the other numbers (web defaults) it may be a
+    /// numeric string; anything else makes the file corrupt.
+    /// </summary>
+    private sealed class SensitivityConverter : JsonConverter<int>
+    {
+        public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            double v = 0;
+            if (reader.TokenType == JsonTokenType.Number)
+                v = reader.GetDouble();
+            else if (reader.TokenType != JsonTokenType.String || !double.TryParse(reader.GetString(), System.Globalization.NumberStyles.Float,
+                         System.Globalization.CultureInfo.InvariantCulture, out v) || !double.IsFinite(v))
+                throw new JsonException("kwsSensitivity must be a number");
+            return (int)Math.Clamp(Math.Round(v < 1 ? 1 + 9 * v : v, MidpointRounding.AwayFromZero), 1, 10);
+        }
+
+        public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
     }
 }
