@@ -18,4 +18,11 @@
     <Using Include="System.IO" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The hare sprites (tools/sprites/FORMAT.md), read by SpriteAtlas.LoadEmbedded. -->
+    <EmbeddedResource Include="..\..\assets\sprites\atlas.png" LogicalName="ClaudePetryk.Sprites.atlas.png" />
+    <EmbeddedResource Include="..\..\assets\sprites\atlas.json" LogicalName="ClaudePetryk.Sprites.atlas.json" />
+    <InternalsVisibleTo Include="ClaudePetryk.Tests" />
+  </ItemGroup>
+
 </Project>
