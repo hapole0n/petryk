@@ -1,0 +1,87 @@
+# Ordinary Polish speech for the KWS negatives (make_neg.py). One sentence per line.
+# No keyword and no hard-negative stems (make_neg.py checks both).
+# home
+Dzień dobry! Zrobić ci kawę?
+Nie zapomnij zamknąć drzwi na klucz.
+Gdzie jest pilot do telewizora?
+Trzeba odkurzyć salon przed przyjściem gości.
+Sąsiad z góry znowu zalał nam łazienkę.
+Jutro rano przyjdzie hydraulik naprawić kran.
+Kupiłem nowe żarówki do przedpokoju.
+Zadzwoń do babci, ma dzisiaj imieniny.
+W weekend jedziemy na działkę, jeśli nie będzie padać.
+Pies musi wyjść na spacer. Kto z nim pójdzie?
+Pralka już skończyła, możesz rozwiesić pranie?
+Chyba zostawiłam okulary w samochodzie.
+Trzeba zapłacić rachunek za gaz do piątku.
+Pościel jest już sucha, możesz ją złożyć.
+W lodówce nie ma już masła ani jogurtów.
+Musimy w końcu powiesić tę półkę w kuchni.
+# work
+Spotkanie zespołu przesunęliśmy na jedenastą.
+Wyślę ci prezentację mailem jeszcze dzisiaj.
+Klient czeka na wycenę od wczoraj.
+Mamy problem z wdrożeniem nowej wersji aplikacji.
+Szef prosi o raport sprzedaży za ostatni kwartał.
+Dzisiaj pracuję zdalnie, bo czekam na kuriera.
+Możesz sprawdzić, dlaczego testy nie przechodzą?
+Po południu mam rozmowę z nowym kandydatem.
+Drukarka znowu się zacięła, trzeba wezwać serwis.
+Urlop biorę od połowy lipca.
+Kawa w biurze jest okropna, przyniosę swoją.
+Faktury trzeba wysłać do księgowości do końca miesiąca.
+Prześlij mi, proszę, link do tego dokumentu.
+# cooking
+Obierz ziemniaki i pokrój cebulę w kostkę.
+Pierogi gotujemy, aż wypłyną na wierzch.
+Zupa pomidorowa jest jeszcze ciepła.
+Dodaj szczyptę soli i trochę pieprzu.
+Ciasto musi rosnąć przez godzinę w ciepłym miejscu.
+Na obiad będzie schabowy z kapustą i ziemniakami.
+Nie otwieraj piekarnika, bo sernik opadnie.
+Kupiłam świeże truskawki na targu.
+Bigos jest najlepszy na drugi dzień.
+Naleśniki z serem czy z dżemem?
+Pokrój chleb i nakryj do stołu.
+# kids
+Dzieci, myjcie ręce, obiad na stole!
+Odrobiłeś już lekcje z polskiego?
+Czas do łóżka, jutro wcześnie wstajemy.
+Nie biegaj po schodach, bo się przewrócisz.
+Kto rozrzucił klocki po całym pokoju?
+W przedszkolu jest jutro bal przebierańców.
+Przeczytaj mi jeszcze jedną bajkę, proszę.
+Zosiu, pomóż bratu zawiązać buty.
+Jak zjesz zupę, dostaniesz deser.
+Pani w szkole pochwaliła go za rysunek.
+Załóż czapkę, na dworze jest zimno.
+Nie zapomnij spakować piórnika i zeszytów.
+# news
+W Warszawie dziś pochmurno, temperatura do sześciu stopni.
+Sejm przyjął nową ustawę o podatkach.
+Na autostradzie po wypadku utworzył się długi korek.
+W weekend na południu kraju spodziewane są silne opady śniegu.
+Rada Polityki Pieniężnej pozostawiła stopy procentowe bez zmian.
+Reprezentacja Polski wygrała mecz eliminacyjny dwa do zera.
+W Krakowie otwarto nową linię tramwajową.
+Synoptycy ostrzegają przed gołoledzią na drogach.
+Ceny warzyw wzrosły w ciągu miesiąca o kilka procent.
+W Gdańsku zakończył się festiwal filmowy.
+Premier spotkał się z przedstawicielami rolników.
+Uczniowie rozpoczynają ferie zimowe w przyszłym tygodniu.
+Pociągi do Poznania mają dziś duże opóźnienia.
+Pod koniec tygodnia temperatura spadnie poniżej zera.
+Policja apeluje do kierowców o ostrożną jazdę.
+A teraz wiadomości sportowe i prognoza pogody.
+Dziękujemy za uwagę i zapraszamy jutro o tej samej porze.
+# errands, health, transport, plans
+W sklepie są dzisiaj promocje na owoce.
+Ile kosztuje ten sweter? Bardzo mi się podoba.
+Muszę się zapisać do lekarza na poniedziałek.
+Weź lekarstwo i połóż się, poczujesz się lepiej.
+Autobus znowu spóźnia się dwadzieścia minut.
+Pojedźmy pociągiem, będzie szybciej.
+Oddzwonię do ciebie za pięć minut, dobrze?
+W niedzielę chcemy pójść do kina na nową komedię.
+Nie zapomnij podlać kwiatów, kiedy nas nie będzie.
+Jaka piękna pogoda! Chodźmy na spacer do parku.

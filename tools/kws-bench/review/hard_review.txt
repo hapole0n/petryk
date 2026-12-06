@@ -1,0 +1,56 @@
+# Review: confusables missing from texts/hard_negatives.txt (same format; every phrase x every voice).
+[review pl popatrz]
+Popatrz, jaki ładny ptak siedzi na płocie.
+Popatrz tylko, co ten pies znowu zrobił.
+
+[review pl patrzysz]
+Na co tak patrzysz od rana?
+Czemu tak na mnie patrzysz?
+
+[review pl patrzę]
+Patrzę i nie wierzę własnym oczom.
+Właśnie patrzę na rozkład jazdy.
+
+[review pl partyjka]
+Zagramy wieczorem partyjkę szachów?
+To była bardzo długa partyjka kart.
+
+[review pl teatrzyk]
+Dzieci przygotowały teatrzyk lalkowy.
+W przedszkolu był dzisiaj teatrzyk.
+
+[review uk Петрук]
+Пан Петр+ук прийде до нас завтра.
+Я вчора бачив Петр+ука в магазині.
+
+[review uk Петрусю]
+Петр+усю, йди вечеряти!
+Петр+усю, де твоя шапка?
+
+[review uk Петрівна]
+Ганна Петр+івна вже чекає на вас.
+Марія Петр+івна знову спізнилася.
+
+[review ru Петька]
+П+етька, иди сюда скорее!
+П+етька опять разбил окно мячом.
+
+[review ru Петруша]
+Петр+уша, иди обедать!
+Петр+уша уже спит в своей комнате.
+
+[review ru петарда]
+Дети взорвали пет+арду во дворе.
+Эта пет+арда очень громкая.
+
+[review en that trick]
+That trick never works on my cat.
+Show me that trick again, please.
+
+[review en Patrice]
+Patrice will join us for dinner.
+Ask Patrice about the tickets.
+
+[review en Patty]
+Patty is coming over tonight.
+Tell Patty that the car is ready.

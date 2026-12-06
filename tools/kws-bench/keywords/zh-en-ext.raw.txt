@@ -1,0 +1,14 @@
+# Extended keywords for the zh-en KWS model (ARPAbet): zh-en.raw.txt plus phone strings picked from data.
+# Source: `KwsBench asr --kws-model <zh-en>` on the clean positives (unaspirated Slavic /p/ is heard as B,
+# the Polish/Ukrainian tapped r often disappears). Tokens are used as written.
+P AE1 T R IH0 K @PATRICK
+P AE1 T ER0 IH0 K @PATRICK
+P AA1 T R IH0 K @PATRYK
+P AH1 T R IH0 K @PATRYK
+P AA0 T R IH1 K @PATRYK
+B AH1 T R IH0 K @PATRYK_B
+P EH1 T R IH0 K @PETRIK
+P EH1 T R IY0 K @PETRIK
+P Y EH1 T R IY0 K @PETRIK
+B IH1 T IH0 K @PETRIK_B
+B EH1 T R IH0 K @PETRIK_B

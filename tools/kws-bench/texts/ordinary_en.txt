@@ -1,0 +1,87 @@
+# Ordinary English speech for the KWS negatives (make_neg.py). One sentence per line.
+# No keyword and no hard-negative stems (make_neg.py checks both).
+# home
+Good morning! Did you sleep well?
+Don't forget to lock the back door.
+Where did you put the remote control?
+We need to vacuum the living room before the guests arrive.
+The neighbors are drilling again, it's driving me crazy.
+A plumber is coming tomorrow to fix the kitchen sink.
+I bought new light bulbs for the hallway.
+Call your grandmother, it's her birthday today.
+If the weather is nice, let's go to the lake on Saturday.
+The dog needs a walk. Who's taking him out?
+The washing machine has finished, can you hang the clothes?
+I think I left my glasses in the car.
+We have to pay the gas bill by Friday.
+The laundry is dry, you can fold it now.
+We're out of butter, eggs and milk.
+We really need to put up that shelf in the garage.
+# work
+The team meeting has been moved to eleven.
+I'll send you the slides by the end of the day.
+The client is still waiting for our quote.
+We have a problem with the new release.
+My manager wants the sales report by Monday.
+I'm working from home today because I'm waiting for a delivery.
+Could you check why the build is failing?
+I have an interview with a new candidate this afternoon.
+The printer on the second floor is jammed again.
+I'm taking two weeks off in July.
+The coffee in the office is terrible, I'll bring my own.
+Please submit your expense reports before the end of the month.
+Can you send me the link to that document?
+# cooking
+Peel the potatoes and chop the onions.
+Let the soup simmer for another twenty minutes.
+Add a pinch of salt and some black pepper.
+The dough needs to rise for an hour in a warm place.
+We're having roast chicken with vegetables for dinner.
+Don't open the oven or the cake will sink.
+I picked up fresh strawberries at the market.
+Can you set the table while I finish the sauce?
+The pasta is ready, call everyone to the table.
+Pancakes with maple syrup or with jam?
+Slice the bread and put the plates on the table.
+# kids
+Kids, wash your hands, dinner is ready!
+Have you finished your math homework?
+Time for bed, you have school in the morning.
+Don't run on the stairs, you'll fall.
+Who left all these toys on the floor?
+There's a costume party at the kindergarten tomorrow.
+Read me one more story, please.
+Emma, help your brother tie his shoes.
+If you finish your vegetables, you can have dessert.
+The teacher said he did really well today.
+Put your hat on, it's windy outside.
+Don't forget to pack your pencil case and notebooks.
+# news
+Good evening, here are tonight's top stories.
+Heavy rain is expected across the region this weekend.
+Traffic is backed up for miles after an accident on the highway.
+The central bank kept interest rates unchanged today.
+The national team won the qualifying match two to nothing.
+A new art exhibition opened at the city museum.
+Forecasters warn of icy roads tomorrow morning.
+Food prices rose almost ten percent over the past month.
+The international film festival came to an end on Sunday.
+Officials say the new bridge will open next spring.
+Students begin their winter exams next week.
+Temperatures will drop below freezing by the end of the week.
+Scientists have discovered a new species of frog in the rainforest.
+The mayor announced plans to build more bike lanes.
+Stock markets closed higher after a volatile day of trading.
+And now, sports and the weather forecast.
+Thank you for watching, and see you tomorrow.
+# errands, health, transport, plans
+The supermarket has a sale on fruit today.
+How much is this sweater? I really like it.
+I need to make a doctor's appointment for Monday.
+Take your medicine and lie down for a while, you'll feel better.
+The bus is running twenty minutes late again.
+Let's take the train, it will be faster.
+I'll call you back in five minutes, okay?
+On Sunday we want to see the new comedy at the cinema.
+Don't forget to water the plants while we're away.
+What a beautiful day! Let's go for a walk in the park.

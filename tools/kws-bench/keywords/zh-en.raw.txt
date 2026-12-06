@@ -1,0 +1,15 @@
+# Raw keywords for sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20. Its English units are ARPAbet phones with
+# stress digits (tokens.txt; en.phone is the model's lexicon). Tokens are used as written, make_keywords.py
+# only checks them. Line: TOKENS [:boost] [#threshold] [@NAME].
+# A keyword also fires when a longer word starts with it (Patryka, Петрику...), so stems are enough.
+# en Patrick (en.phone: P AE1 T R IH0 K)
+P AE1 T R IH0 K @PATRICK
+# pl Patryk [ˈpatrɨk]; vocative Patryku [paˈtrɨku] moves the stress
+P AA1 T R IH0 K @PATRYK
+P AH1 T R IH0 K @PATRYK
+P AA0 T R IH1 K @PATRYK
+# uk Петрик [ˈpɛtrɪk] (en.phone: PETRIK P EH1 T R IH0 K)
+P EH1 T R IH0 K @PETRIK
+# ru Петрик [ˈpʲetrʲik]: soft consonants, closer i
+P EH1 T R IY0 K @PETRIK
+P Y EH1 T R IY0 K @PETRIK

@@ -1,0 +1,26 @@
+# Similar-sounding words (main negatives and friends). With --vosk-decoys they join the grammar, so the
+# decoder can pick them instead of forcing a keyword. Filtered by each model's vocabulary like keywords.txt.
+patrz
+patrzy
+patrzę
+pattern
+patriot
+patriota
+petrol
+petra
+peter
+petro
+piotr
+piotrek
+patron
+metric
+metryka
+pietruszka
+петро
+петя
+петра
+петр
+метрика
+петрушка
+патрон
+патриот

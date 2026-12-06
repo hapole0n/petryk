@@ -1,0 +1,20 @@
+# Extended keywords for the gigaspeech KWS model: gigaspeech.raw.txt plus spellings picked from data.
+# Source of the additions: `KwsBench asr` (the same transducer decoding without a keyword list) on the clean
+# positives. The English model hears Slavic unaspirated /p/ as B, and Patryka/Petrika as ...RI CA (CA is one
+# token, so the PATRIC stem ...RI C does not fire on it). Build: make_keywords.py <model-dir> <this> gigaspeech-ext.txt
+PATRICK @PATRICK
+PATRIC @PATRICK
+PATRIK @PATRICK
+PATRICA @PATRICK
+PATRYK @PATRYK
+BATRIK @PATRYK_B
+BATRICK @PATRYK_B
+PETRIK @PETRIK
+PETRYK @PETRIK
+PETRICK @PETRIK
+PYETRIK @PETRIK
+PETRIC @PETRIK
+PETRICA @PETRIK
+BETRIK @PETRIK_B
+BETRICK @PETRIK_B
+BEATRIC @PETRIK_B

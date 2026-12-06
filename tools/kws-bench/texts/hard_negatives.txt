@@ -1,0 +1,293 @@
+# Hard negatives for the KWS benchmark: words that must NOT fire. Used by make_neg.py.
+# A header "[group lang word]" is followed by its carrier phrases, one per line.
+#   spec  = the main list; every phrase is spoken by every voice of the language.
+#   extra = confusables chosen for the benchmark; one clip per voice (at least 8 per word), phrases rotating.
+# Stress (uk/ru): "+" before the stressed vowel; make_neg.py turns it into U+0301 after the vowel (see README).
+# The keyword itself (Patrick, Patryk*, Петрик*) must never appear here; make_neg.py checks that.
+
+# ---------------------------------------------------------------- spec
+[spec pl patrz]
+Patrz, za oknem pada śnieg.
+No patrz, znowu spóźnił się na autobus.
+Nie patrz tak na mnie, to nie moja wina.
+Patrz pod nogi, tutaj jest ślisko.
+Ty patrz, jak ten czas szybko leci.
+Patrz, jaki piękny zachód słońca.
+
+[spec pl patrzy]
+Kot patrzy przez okno na ptaki.
+Ona ciągle patrzy w telefon przy obiedzie.
+Patrzy na mnie i nic nie mówi.
+Każdy patrzy tylko na siebie.
+Dziecko patrzy z zachwytem na choinkę.
+Szef patrzy na zegarek i wzdycha.
+
+[spec en pattern]
+This pattern repeats every few seconds.
+I really like the pattern on your new shirt.
+Can you see a pattern in these numbers?
+Pattern recognition is the hardest part.
+
+[spec pl pattern]
+Ten pattern bardzo często pojawia się w kodzie.
+Użyj tutaj patternu obserwatora.
+
+[spec en patriot]
+He was a true patriot all his life.
+The Patriot missile system was in the news again.
+My grandfather was a quiet patriot.
+Every patriot knows the words of this song.
+
+[spec pl patriot]
+Mój dziadek był prawdziwym patriotą.
+Każdy patriota zna słowa hymnu.
+
+[spec uk patriot]
+Він справжній патрі+от, і всі це знають.
+Патрі+оти зібралися на центральній площі.
+
+[spec ru patriot]
+Мой дед был настоящим патри+отом.
+Каждый патри+от знает эту песню.
+
+[spec en petrol]
+We need to stop for petrol on the way.
+The price of petrol went up again.
+Petrol stations are closed tonight.
+The whole garage smells of petrol.
+
+[spec pl petrol]
+Kupiłam sukienkę w kolorze petrol.
+Ten sweter w kolorze petrol bardzo ci pasuje.
+
+[spec en Petra]
+Petra will call you back tomorrow.
+Have you met Petra from accounting?
+Next spring we are going to see Petra in Jordan.
+
+[spec pl Petra]
+Petra przyjdzie do nas w sobotę.
+Rozmawiałem wczoraj z Petrą o pracy.
+To jest Petra, moja koleżanka z Czech.
+
+[spec en Peter]
+Peter is late again.
+I gave the keys to Peter yesterday.
+Ask Peter if he wants some coffee.
+Peter and his sister are coming for dinner.
+
+[spec pl Peter]
+Peter z Niemiec przyjeżdża w poniedziałek.
+Peter Pan to ulubiona bajka mojej córki.
+
+[spec uk Peter]
+П+ітер Паркер — улюблений герой мого сина.
+Мій колега П+ітер приїде з Лондона.
+
+# Петро with its case forms: Петра (gen.), Петру (dat.), Петром (instr.), Петре (voc.)
+[spec uk Петро]
+Петр+о прийшов додому пізно ввечері.
+Ми чекаємо Петр+а вже пів години.
+П+етре, йди вечеряти!
+Я позичив Петр+у свою машину.
+Завтра поговорю з Петр+ом про ремонт.
+Дядько Петр+о знову поїхав на риболовлю.
+
+[spec ru Петро]
+Пётр Иванович звонил сегодня утром.
+Мы ждём Петр+а у входа.
+
+[spec ru Петя]
+П+етя, иди сюда, помоги мне.
+П+етя опять забыл ключи дома.
+Мы с П+етей вчера ходили в кино.
+Скажи П+ете, что ужин готов.
+А где П+етя? Его давно не видно.
+У П+ети завтра день рождения.
+
+[spec uk Петя]
+П+етя, де твій рюкзак?
+Ми з П+етею підемо в парк.
+П+етя вже зробив уроки.
+
+[spec uk метрика]
+Ця м+етрика показує кількість користувачів.
+Нова м+етрика вийшла дуже точною.
+Бабуся знайшла стару м+етрику свого батька.
+Подивись на м+етрики за минулий тиждень.
+
+[spec ru метрика]
+Эта м+етрика показывает число ошибок.
+Мы добавили новую м+етрику в отчёт.
+Все м+етрики выросли за неделю.
+М+етрика качества упала после релиза.
+Посмотри м+етрики сервера, пожалуйста.
+
+[spec uk петрушка]
+Додай трохи петр+ушки в суп.
+На городі вже виросла петр+ушка.
+Купи, будь ласка, петр+ушку і кріп.
+Петр+ушка дуже корисна для здоров'я.
+
+[spec ru петрушка]
+Посыпь салат петр+ушкой.
+Петр+ушка закончилась, купи ещё.
+В супе не хватает петр+ушки.
+Мама выращивает петр+ушку на балконе.
+Что за петр+ушка тут происходит?
+
+[spec uk патрон]
+Лампочка не світить, мабуть, зламався патр+он.
+У рушниці лишився один патр+он.
+Треба купити новий патр+он для лампи.
+Патр+он у дрилі знову заїло.
+
+[spec ru патрон]
+Вкрути лампочку в патр+он.
+В обойме остался последний патр+он.
+Патр+он для дрели куда-то потерялся.
+Мой патр+он сегодня в хорошем настроении.
+Это патр+он от старой люстры.
+
+# ---------------------------------------------------------------- extra confusables
+# en: same "patr-/petr-" onset, or the same "-trick/-tric" ending as Patrick
+[extra en patrol]
+The police patrol drove past our house twice.
+Night patrol starts at ten o'clock.
+
+[extra en Patricia]
+Patricia sent me the report this morning.
+Say hello to Patricia for me.
+
+[extra en metric]
+We switched to the metric system years ago.
+Which metric should we track this quarter?
+
+[extra en electric]
+The electric kettle is broken again.
+We bought an electric car last month.
+
+[extra en hat trick]
+He scored a hat trick in the second half.
+That was his third hat trick this season.
+
+[extra en petri dish]
+Put the sample into a petri dish.
+The petri dish was left in the fridge.
+
+[extra en petrified]
+The kids were petrified of the thunder.
+We walked through a petrified forest.
+
+[extra en Petrov]
+Mister Petrov is waiting in the lobby.
+Doctor Petrov will see you now.
+
+[extra en Frederick]
+Frederick will drive us to the airport.
+Ask Frederick about the meeting.
+
+# pl: Patrycja and Piotrek are the closest names; patyk is Patryk without the r; metryka sounds like Patryka
+[extra pl patrol]
+Patrol policji zatrzymał nas na rondzie.
+Wieczorem po osiedlu jeździ patrol straży miejskiej.
+
+[extra pl Patrycja]
+Patrycja dzwoniła do ciebie rano.
+Idziemy z Patrycją na zakupy.
+
+[extra pl Piotrek]
+Piotrek, chodź na obiad!
+Piotrek znowu zostawił rower przed domem.
+
+[extra pl metryka]
+Potrzebuję twojej metryki urodzenia.
+Metryka ślubu leży w szufladzie.
+
+[extra pl patyk]
+Pies przyniósł w zębach długi patyk.
+Dzieci rysowały patykiem po piasku.
+
+[extra pl matryca]
+W laptopie trzeba wymienić matrycę.
+Ta matryca ma bardzo dobre kolory.
+
+[extra pl patrzcie]
+Patrzcie, tam leci samolot!
+
+[extra pl patrzył]
+Patrzył na nas przez całą drogę.
+
+# uk: names and words that contain "петр/етрик/трик" (Петриківка holds "петрик" inside a longer word)
+[extra uk Петренко]
+Пан Петр+енко чекає на вас у кабінеті.
+Ольга Петр+енко виграла конкурс.
+
+[extra uk Петрович]
+Іване Петр+овичу, до вас прийшли.
+Микола Петр+ович уже на пенсії.
+
+[extra uk Петрусь]
+Петр+усь, іди-но сюди!
+Малий Петр+усь заснув у машині.
+
+[extra uk електрик]
+Ел+ектрик прийде завтра зранку.
+Треба викликати ел+ектрика, бо вибиває пробки.
+
+[extra uk електрика]
+Ел+ектрика в старому будинку зовсім погана.
+
+[extra uk Петриківка]
+Петрик+івський розпис відомий на весь світ.
+Ми їздили до Петрик+івки на екскурсію.
+
+[extra uk біометрика]
+Біом+етрика потрібна для нового паспорта.
+
+[extra uk симетричний]
+Візерунок вийшов зовсім симетр+ичним.
+
+[extra uk метро]
+Я їду на роботу на метр+о.
+Біля метр+о відкрили нову кав'ярню.
+
+[extra uk Дмитрик]
+Дм+итрик, допоможи мамі.
+
+# ru: surname, patronymic, Питер (St Petersburg), and "-ектрик" words
+[extra ru Петров]
+Господин Петр+ов ждёт вас в приёмной.
+Это машина Петр+ова.
+
+[extra ru Петрович]
+Иван Петр+ович, к вам пришли.
+Сергей Петр+ович уже на пенсии.
+
+[extra ru Питер]
+На выходных мы поедем в П+итер.
+В П+итере опять идёт дождь.
+
+[extra ru электрик]
+Эл+ектрик придёт завтра утром.
+Надо вызвать эл+ектрика, выбивает пробки.
+
+[extra ru электричка]
+Электр+ичка опоздала на десять минут.
+
+[extra ru патруль]
+Патр+уль остановил нас на въезде.
+Ночью по району ездит патр+уль.
+
+[extra ru метро]
+Я езжу на работу на метр+о.
+У метр+о открыли новое кафе.
+
+[extra ru Петенька]
+П+етенька, иди обедать.
+
+[extra ru Петербург]
+Петерб+ург очень красивый город.
+
+[extra ru симметричный]
+Рисунок получился совсем симметр+ичным.

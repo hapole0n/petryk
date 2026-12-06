@@ -1,0 +1,20 @@
+# Keyword word forms for the Vosk grammars, all languages in one list. Each model keeps only the words that are
+# in its vocabulary (KwsBench vocab lists what is missing); hits are decided by the keyword regex.
+patrick
+patric
+patrik
+petrick
+petrik
+patryk
+patryku
+patryka
+patrykiem
+patrykowi
+петрик
+петрику
+петрика
+петриком
+петрикові
+петрік
+патрик
+патрік

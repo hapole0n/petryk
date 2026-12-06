@@ -1,0 +1,15 @@
+# Raw keywords for sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01 (English BPE, 500 tokens).
+# Build: make_keywords.py <model-dir> gigaspeech.raw.txt gigaspeech.txt
+# Line: WORDS [:boost] [#threshold] [@NAME]. :boost overrides --kws-score, #threshold overrides --kws-threshold.
+# A keyword also fires on longer words that start with it (Patryka, Petriku, Petrikom), so stems are enough.
+# en Patrick / Patric
+PATRICK @PATRICK
+PATRIC @PATRICK
+PATRIK @PATRICK
+# pl Patryk [ˈpatrɨk]
+PATRYK @PATRYK
+# uk Петрик [ˈpɛtrɪk], ru Петрик [ˈpʲetrʲik], spelled the English way
+PETRIK @PETRIK
+PETRYK @PETRIK
+PETRICK @PETRIK
+PYETRIK @PETRIK
