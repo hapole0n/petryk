@@ -22,21 +22,30 @@ public class PlacementTests
     public void Decide_honours_a_custom_margin() => Assert.Equal(PlacementFit.Compact, Placement.Decide(320, 300, 120, margin: 12));
 
     [Fact]
-    public void Center_centres_horizontally_in_the_gap_and_vertically_in_the_band()
+    public void Place_centres_horizontally_in_the_gap_and_vertically_in_the_band()
     {
         var gap = Rectangle.FromLTRB(0, 1020, 684, 1080);
-        Assert.Equal(new Rectangle(192, 1026, 300, 48), Placement.Center(gap, 1020, 1080, 300, 48));
+        Assert.Equal(new Rectangle(192, 1026, 300, 48), Placement.Place(gap, 1020, 1080, 300, 48));
         // Odd leftovers round towards the left/top, never past the bounds.
-        Assert.Equal(new Rectangle(191, 1025, 301, 49), Placement.Center(gap, 1020, 1080, 301, 49));
+        Assert.Equal(new Rectangle(191, 1025, 301, 49), Placement.Place(gap, 1020, 1080, 301, 49));
     }
 
     [Fact]
-    public void Center_keeps_the_margin_on_both_sides_of_an_offset_gap()
+    public void Place_keeps_the_margin_on_both_sides_of_an_offset_gap()
     {
         var gap = Rectangle.FromLTRB(120, 1020, 436, 1080); // 316 wide: room for 300 px exactly
-        var r = Placement.Center(gap, 1020, 1080, 300, 48)!.Value;
+        var r = Placement.Place(gap, 1020, 1080, 300, 48)!.Value;
         Assert.Equal(gap.Left + Placement.Margin, r.Left);
         Assert.Equal(gap.Right - Placement.Margin, r.Right);
+    }
+
+    [Fact]
+    public void Place_aligns_left_with_the_margin_when_there_is_no_widgets_button()
+    {
+        var gap = Rectangle.FromLTRB(0, 1020, 657, 1080);
+        Assert.Equal(new Rectangle(Placement.Margin, 1026, 369, 48), Placement.Place(gap, 1020, 1080, 369, 48, alignLeft: true));
+        // Same fit rule as centring: the margin to Start is kept, and a frame too wide for both margins hides.
+        Assert.Null(Placement.Place(gap, 1020, 1080, 657 - 2 * Placement.Margin + 1, 48, alignLeft: true));
     }
 
     [Theory]
@@ -44,8 +53,8 @@ public class PlacementTests
     [InlineData(100, 61)] // taller than the band
     [InlineData(0, 48)]
     [InlineData(100, 0)]
-    public void Center_returns_null_when_the_frame_does_not_fit(int width, int height) =>
-        Assert.Null(Placement.Center(Rectangle.FromLTRB(0, 1020, 316, 1080), 1020, 1080, width, height));
+    public void Place_returns_null_when_the_frame_does_not_fit(int width, int height) =>
+        Assert.Null(Placement.Place(Rectangle.FromLTRB(0, 1020, 316, 1080), 1020, 1080, width, height));
 }
 
 public class TaskbarGeometryTests

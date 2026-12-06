@@ -9,7 +9,8 @@ using static ClaudePetryk.Taskbar.Native;
 namespace ClaudePetryk.Taskbar;
 
 /// <summary>
-/// Puts widget frames on the primary taskbar, centred in the free space left of the centred icons. Default surface (b): a
+/// Puts widget frames on the primary taskbar, in the free space left of the centred icons (centred between the Widgets
+/// button and Start, or at the taskbar's left edge when there is no Widgets button). Default surface (b): a
 /// child window of Shell_TrayWnd on its own thread; fallback (a): a top-most tool window, used when
 /// <see cref="TaskbarHostOptions.ForceTopLevel"/> is set or after 3 failed embeddings (until Explorer restarts). If the child
 /// surface's thread stops pumping, <see cref="SurfaceHung"/> asks the app to restart with the fallback.
@@ -112,7 +113,7 @@ public sealed unsafe class TaskbarHost : IDisposable
     }
 
     /// <summary>
-    /// Shows the frame centred in <see cref="TaskbarLayout.GapRect"/>, or hides the widget when it does not fit. Thread-safe and
+    /// Shows the frame in <see cref="TaskbarLayout.GapRect"/> (see <see cref="Placement.Place"/>), or hides the widget when it does not fit. Thread-safe and
     /// non-blocking: the latest frame wins. The pixels are copied, so the caller may reuse its buffer at once.
     /// </summary>
     public void Present(WidgetFrame frame)
@@ -165,7 +166,8 @@ public sealed unsafe class TaskbarHost : IDisposable
         var l = Layout;
         _surface?.SetTarget(l is null
             ? null
-            : new SurfaceTarget(_mode, l.TrayHwnd, l.TrayRect, l.GapRect, l.BandTop, l.BandBottom, _mode == SurfaceMode.TopMost && _suppressed.Applied));
+            : new SurfaceTarget(_mode, l.TrayHwnd, l.TrayRect, l.GapRect, l.BandTop, l.BandBottom, _mode == SurfaceMode.TopMost && _suppressed.Applied,
+                !l.WidgetsButtonFound));
     }
 
     private void Tick()

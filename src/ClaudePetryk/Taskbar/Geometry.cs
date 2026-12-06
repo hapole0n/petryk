@@ -32,12 +32,18 @@ public static class Placement
         return PlacementFit.Hidden;
     }
 
-    /// <summary>The frame centred in the gap (keeping the margin) and vertically in the band; null when it does not fit.</summary>
-    public static Rectangle? Center(Rectangle gap, int bandTop, int bandBottom, int width, int height, int margin = Margin)
+    /// <summary>
+    /// The frame centred in the gap, or at its left edge when <paramref name="alignLeft"/> (no Widgets button: 
+    /// the widget at the taskbar's left edge), keeping the margin on both sides; vertically centred in the band. Null when it
+    /// does not fit.
+    /// </summary>
+    public static Rectangle? Place(Rectangle gap, int bandTop, int bandBottom, int width, int height, bool alignLeft = false,
+        int margin = Margin)
     {
         if (width <= 0 || height <= 0 || width > gap.Width - 2 * margin || height > bandBottom - bandTop)
             return null;
-        return new Rectangle(gap.Left + (gap.Width - width) / 2, bandTop + (bandBottom - bandTop - height) / 2, width, height);
+        var left = alignLeft ? gap.Left + margin : gap.Left + (gap.Width - width) / 2;
+        return new Rectangle(left, bandTop + (bandBottom - bandTop - height) / 2, width, height);
     }
 }
 

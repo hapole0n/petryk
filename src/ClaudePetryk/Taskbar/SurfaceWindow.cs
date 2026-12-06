@@ -11,7 +11,7 @@ internal enum SurfaceMode { Child, TopMost }
 
 /// <summary>What to show where, published by the host (UI thread) and read by the surface thread. Rectangles are screen px.</summary>
 internal sealed record SurfaceTarget(SurfaceMode Mode, nint Tray, Rectangle TrayRect, Rectangle Gap, int BandTop, int BandBottom,
-    bool Suppressed);
+    bool Suppressed, bool AlignLeft);
 
 /// <summary>The latest placement the surface thread reported.</summary>
 internal sealed record SurfacePlacement(bool Shown, Rectangle ScreenRect);
@@ -192,7 +192,7 @@ internal sealed unsafe class SurfaceWindow : IDisposable
         var t = Volatile.Read(ref _target);
         var rect = t is null || t.Suppressed || _frame is null
             ? null
-            : Placement.Center(t.Gap, t.BandTop, t.BandBottom, _frame.Width, _frame.Height);
+            : Placement.Place(t.Gap, t.BandTop, t.BandBottom, _frame.Width, _frame.Height, t.AlignLeft);
         if (rect is not { } r || !EnsureWindow(t!))
         {
             Hide();
