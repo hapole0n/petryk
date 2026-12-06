@@ -1,5 +1,6 @@
 #pragma warning disable WPF0001 // ThemeMode (Fluent) is still marked experimental; it gives the native Windows 11 controls.
 using System.Windows;
+using ClaudePetryk.Audio;
 using ClaudePetryk.Infrastructure;
 
 namespace ClaudePetryk.UI;
@@ -10,10 +11,11 @@ public partial class SettingsWindow : Window
     private readonly string _path;
     private readonly SettingsForm _form;
 
-    public SettingsWindow(string? settingsPath = null)
+    /// <param name="listDevices">The active capture devices; <see cref="CaptureDevices.ListActive"/> by default (tests stub it).</param>
+    public SettingsWindow(string? settingsPath = null, Func<IReadOnlyList<CaptureDevice>>? listDevices = null)
     {
         _path = settingsPath ?? AppPaths.SettingsFile;
-        _form = SettingsForm.From(AppSettings.Load(_path));
+        _form = SettingsForm.From(AppSettings.Load(_path), ListDevices(listDevices ?? CaptureDevices.ListActive));
         ThemeMode = ThemeMode.System;
         InitializeComponent();
         DataContext = _form;
@@ -37,6 +39,19 @@ public partial class SettingsWindow : Window
             return;
         Saved?.Invoke(settings);
         Close();
+    }
+
+    private static IReadOnlyList<CaptureDevice> ListDevices(Func<IReadOnlyList<CaptureDevice>> list)
+    {
+        try
+        {
+            return list();
+        }
+        catch (Exception e) // Core Audio failed: the form still opens, with "Automatic" (and a saved device) only
+        {
+            Log.Warn($"Listing the capture devices failed: {e.Message}");
+            return [];
+        }
     }
 
     private bool TrySave(AppSettings settings)

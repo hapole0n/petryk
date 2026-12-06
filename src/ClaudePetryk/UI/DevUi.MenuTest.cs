@@ -48,11 +48,11 @@ internal static partial class DevUi
             Window? settings = null;
             menu.OpenSettings += () =>
             {
-                settings = new MicTestWindow { Title = "settings stand-in" }; // any window of ours that activates itself
+                settings = new Window { Title = "settings stand-in", Width = 360, Height = 200 }; // any window of ours that activates itself
                 settings.Show();
             };
             var popup = new DetailsPopup();
-            popup.Update(DemoDriver.States(DateTimeOffset.UtcNow, TimeZoneInfo.Local)[0].View, new MicStatus(null, false, null, null));
+            popup.Update(DemoDriver.States(DateTimeOffset.UtcNow, TimeZoneInfo.Local)[0].View, new Audio.MicState(null, true, Audio.MicProblem.None, null), null);
 
             var widget = FakeWidget(out var widgetRect);
             widget.MouseRightButtonUp += (_, _) => menu.Show(GetCursorPos());

@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace ClaudePetryk.Infrastructure;
 
 /// <summary>User settings (%APPDATA%\ClaudePetryk\settings.json, camelCase keys).</summary>
-public sealed class AppSettings
+public sealed partial class AppSettings
 {
     /// <summary>MMDevice ID of the capture device; null = auto-detect the built-in microphone.</summary>
     public string? MicrophoneDeviceId { get; set; }

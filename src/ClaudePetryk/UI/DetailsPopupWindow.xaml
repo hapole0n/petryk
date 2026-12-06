@@ -161,7 +161,19 @@
                 <TextBlock Text="{Binding SourceText}" Style="{StaticResource Caption}" />
                 <TextBlock Text="{Binding StaleText}" Style="{StaticResource Caption}" Foreground="#FFC864" Margin="0,4,0,0" />
                 <Border Height="1" Background="{StaticResource Divider}" Margin="0,12,0,12" />
-                <TextBlock Text="{Binding MicText}" Style="{StaticResource Caption}" Foreground="White" />
+                <TextBlock Text="{Binding MicText}">
+                    <TextBlock.Style>
+                        <!-- Amber like the stale note while the microphone needs attention (access off, not found...). -->
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                            <Setter Property="Foreground" Value="White" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding MicWarning}" Value="True">
+                                    <Setter Property="Foreground" Value="#FFC864" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
                 <TextBlock Text="{Binding LastTriggerText}" Style="{StaticResource Caption}" Margin="0,2,0,12" />
             </StackPanel>
         </ScrollViewer>
