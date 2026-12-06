@@ -25,4 +25,15 @@
     <InternalsVisibleTo Include="ClaudePetryk.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Wake word (Speech/, docs/KWS_BENCHMARK.md section 4): sherpa-onnx keyword spotter + Silero VAD, and Vosk. -->
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.3" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.win-x64" Version="2.0.3" />
+    <!-- Only for libvosk.dll and its runtime DLLs (copied by the package's build targets): its C# wrapper marshals strings
+         as ANSI, which breaks Cyrillic, so Speech/Native.cs calls libvosk directly. -->
+    <PackageReference Include="Vosk" Version="0.3.38" ExcludeAssets="compile;runtime" />
+    <!-- The 8 keyword spellings of the benchmark, written to the models folder by SpeechModelPaths.Locate. -->
+    <EmbeddedResource Include="..\..\tools\kws-bench\keywords\gigaspeech.txt" LogicalName="ClaudePetryk.Speech.keywords.txt" />
+  </ItemGroup>
+
 </Project>

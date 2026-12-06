@@ -237,10 +237,10 @@ public class SettingsFormTests
     {
         using var dir = new TempDir();
         var path = dir.File("settings.json");
-        new AppSettings { KwsSensitivity = 0.35, StatuslineFreshSeconds = 240, MicrophoneDeviceId = "{0.0.1}.{abc}" }.Save(path);
+        new AppSettings { KwsSensitivity = 3, StatuslineFreshSeconds = 240, MicrophoneDeviceId = "{0.0.1}.{abc}" }.Save(path);
 
         var form = SettingsForm.From(AppSettings.Load(path));
-        Assert.Equal(0.35, form.KwsSensitivity);
+        Assert.Equal(3, form.KwsSensitivity);
         form.FingerHoldSeconds = 4.5;
         form.FingerMaxSeconds = 90;
         form.FingerCooldownSeconds = 2;
@@ -251,7 +251,7 @@ public class SettingsFormTests
         settings.Save(path);
 
         var back = AppSettings.Load(path);
-        Assert.Equal((0.35, 4.5, 90.0, 2.0, 300, true),
+        Assert.Equal((3, 4.5, 90.0, 2.0, 300, true),
             (back.KwsSensitivity, back.FingerHoldSeconds, back.FingerMaxSeconds, back.FingerCooldownSeconds, back.UsagePollSeconds, back.DebugSaveLastTrigger));
         Assert.Equal((240, "{0.0.1}.{abc}"), (back.StatuslineFreshSeconds, back.MicrophoneDeviceId));
     }
@@ -262,11 +262,11 @@ public class SettingsFormTests
         var settings = new AppSettings();
         new SettingsForm
         {
-            KwsSensitivity = 1.7, FingerHoldSeconds = double.NaN, FingerMaxSeconds = 9999, FingerCooldownSeconds = -3,
+            KwsSensitivity = 17, FingerHoldSeconds = double.NaN, FingerMaxSeconds = 9999, FingerCooldownSeconds = -3,
             UsagePollSeconds = 10,
         }.ApplyTo(settings);
 
-        Assert.Equal((1.0, 3.0, 600.0, 0.0, 60),
+        Assert.Equal((10, 3.0, 600.0, 0.0, 60),
             (settings.KwsSensitivity, settings.FingerHoldSeconds, settings.FingerMaxSeconds, settings.FingerCooldownSeconds, settings.UsagePollSeconds));
     }
 }

@@ -97,7 +97,8 @@ public class AppSettingsTests
         using var dir = new TempDir();
         var s = AppSettings.Load(dir.File("settings.json"));
         Assert.Null(s.MicrophoneDeviceId);
-        Assert.Equal(0.5, s.KwsSensitivity);
+        Assert.Equal(5, s.KwsSensitivity);
+        Assert.Equal("vosk-model-small-uk-v3-nano-beam10", s.VoskModel);
         Assert.Equal(3, s.FingerHoldSeconds);
         Assert.Equal(60, s.FingerMaxSeconds);
         Assert.Equal(1, s.FingerCooldownSeconds);
@@ -122,7 +123,7 @@ public class AppSettingsTests
             }
             """);
         var s = AppSettings.Load(path);
-        Assert.Equal(0.7, s.KwsSensitivity);
+        Assert.Equal(7, s.KwsSensitivity); // phase 2 fraction 0.7 -> round(1 + 9 x 0.7)
         Assert.Equal("{0.0.1.00000000}.{abc}", s.MicrophoneDeviceId);
         Assert.Equal(150, s.UsagePollSeconds);
         Assert.True(s.ShowLeftWord);
@@ -138,8 +139,30 @@ public class AppSettingsTests
         var path = dir.File("settings.json");
         File.WriteAllText(path, content);
         var s = AppSettings.Load(path);
-        Assert.Equal(0.5, s.KwsSensitivity);
+        Assert.Equal(5, s.KwsSensitivity);
         Assert.Equal(content, File.ReadAllText(path + ".corrupt"));
+    }
+
+    [Theory]
+    [InlineData("0", 1)]      // phase 2 fractions 0..1: round(1 + 9 v)
+    [InlineData("0.05", 1)]
+    [InlineData("0.5", 6)]
+    [InlineData("0.95", 10)]
+    [InlineData("1", 1)]      // a whole number is the 1..10 scale, so a saved 1 stays 1
+    [InlineData("5", 5)]
+    [InlineData("6.4", 6)]
+    [InlineData("10", 10)]
+    [InlineData("12", 10)]    // clamped
+    [InlineData("-3", 1)]
+    [InlineData("\"4\"", 4)] // numeric strings, like the other numbers (web defaults)
+    public void Sensitivity_reads_the_old_fraction_and_clamps(string value, int expected)
+    {
+        using var dir = new TempDir();
+        var path = dir.File("settings.json");
+        File.WriteAllText(path, $$"""{ "kwsSensitivity": {{value}} }""");
+        Assert.Equal(expected, AppSettings.Load(path).KwsSensitivity);
+        Assert.False(File.Exists(path + ".corrupt"));
+        Assert.Equal((1, 10), (new AppSettings { KwsSensitivity = 0 }.KwsSensitivity, new AppSettings { KwsSensitivity = 11 }.KwsSensitivity));
     }
 
     [Fact]
@@ -156,15 +179,16 @@ public class AppSettingsTests
     {
         using var dir = new TempDir();
         var path = dir.File(Path.Combine("sub", "settings.json"));
-        new AppSettings { KwsSensitivity = 0.25 }.Save(path);
-        new AppSettings { KwsSensitivity = 0.9, ShowLeftWord = false, MicrophoneDeviceId = "mic" }.Save(path);
+        new AppSettings { KwsSensitivity = 2 }.Save(path);
+        new AppSettings { KwsSensitivity = 9, ShowLeftWord = false, MicrophoneDeviceId = "mic", VoskModel = "vosk-model-small-ru-0.22" }.Save(path);
 
         var loaded = AppSettings.Load(path);
-        Assert.Equal(0.9, loaded.KwsSensitivity);
+        Assert.Equal(9, loaded.KwsSensitivity);
+        Assert.Equal("vosk-model-small-ru-0.22", loaded.VoskModel);
         Assert.False(loaded.ShowLeftWord);
         Assert.Equal("mic", loaded.MicrophoneDeviceId);
         var json = File.ReadAllText(path);
-        Assert.Contains("\"kwsSensitivity\": 0.9", json);
+        Assert.Contains("\"kwsSensitivity\": 9", json);
         Assert.Contains("\"usagePollSeconds\": 150", json);
         Assert.Equal(new[] { "settings.json" }, Directory.GetFiles(Path.GetDirectoryName(path)!).Select(f => Path.GetFileName(f)));
     }

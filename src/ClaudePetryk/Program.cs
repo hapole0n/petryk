@@ -30,6 +30,7 @@ public static partial class Program
             AttachParentConsole();
             return Rendering.DevRender.Run(renderDir, Console.Out);
         }
+        if (args is ["--kws-file", ..]) { AttachParentConsole(); return Speech.DevKwsFile.Run(args[1..], Console.Out); } // Speech/DevKwsFile.cs
 
         var restarted = args is [.., RestartedFlag];
         if (restarted)

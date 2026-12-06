@@ -5,7 +5,7 @@ namespace ClaudePetryk.UI;
 /// <summary>The settings the window edits, copied out of <see cref="AppSettings"/> and back with range checks (user input).</summary>
 public sealed class SettingsForm
 {
-    public double KwsSensitivity { get; set; }
+    public int KwsSensitivity { get; set; }
     public double FingerHoldSeconds { get; set; }
     public double FingerMaxSeconds { get; set; }
     public double FingerCooldownSeconds { get; set; }
@@ -25,7 +25,7 @@ public sealed class SettingsForm
     /// <summary>Writes the form into <paramref name="s"/>, clamped; NaN or infinity keeps the old value. Other settings stay.</summary>
     public void ApplyTo(AppSettings s)
     {
-        s.KwsSensitivity = Clamp(KwsSensitivity, 0, 1, s.KwsSensitivity);
+        s.KwsSensitivity = Math.Clamp(KwsSensitivity, 1, 10);
         s.FingerHoldSeconds = Clamp(FingerHoldSeconds, 0.5, 30, s.FingerHoldSeconds);
         s.FingerMaxSeconds = Clamp(FingerMaxSeconds, 5, 600, s.FingerMaxSeconds);
         s.FingerCooldownSeconds = Clamp(FingerCooldownSeconds, 0, 30, s.FingerCooldownSeconds);
