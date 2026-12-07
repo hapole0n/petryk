@@ -34,6 +34,7 @@ public sealed class SpeechPipeline : IDisposable
     internal const string KwsSource = "kws", VoskPartialSource = "vosk-partial", VoskFinalSource = "vosk-final";
     internal const int Block = SampleRate / 50;      // 20 ms, the benchmark's chunk
     private const int PreRollBlocks = 25;            // 0.5 s fed to Vosk before the speech start
+    private const int KwsReplayBlocks = 50;          // 1.0 s fed to fresh spotter streams at a speech start
     private const int Hangover = SampleRate * 3 / 10; // 0.3 s of VAD silence, then the utterance is flushed
     private const int PartialEvery = 5;              // a Vosk partial result every 100 ms of fed audio
     private const int WakeEvery = SampleRate / 10;   // the thread wakes for every 100 ms of audio
@@ -53,6 +54,9 @@ public sealed class SpeechPipeline : IDisposable
     private readonly nint _voskModel;
     private readonly short[] _shorts = new short[Block];
     private readonly short[] _preRoll = new short[PreRollBlocks * Block];
+    private readonly float[] _replay = new float[Block];
+    private readonly float[] _kwsRing = new float[KwsReplayBlocks * Block]; // the last blocks, replayed by RestartSpotters
+    private int _kwsNext, _kwsCount;
     private readonly List<Spotter> _extra = [];
     private readonly List<KwsCandidate> _candidates = [];
     private Spotter _main;
@@ -304,15 +308,6 @@ public sealed class SpeechPipeline : IDisposable
     {
         var input = n == block.Length ? block : block[..n]; // only the last piece of a file is shorter
         Volatile.Write(ref _pos, _pos + n);
-        if (_main.Feed(input) is { } keyword)
-        {
-            Candidate(_main.Threshold, keyword);
-            Detect(KwsSource, keyword, _pos, null, null);
-        }
-        foreach (var s in _extra)
-            if (s.Feed(input) is { } k)
-                Candidate(s.Threshold, k);
-
         _vad.AcceptWaveform(input);
         while (!_vad.IsEmpty())
             _vad.Pop(); // the segments are not needed, only the speech flag
@@ -325,10 +320,46 @@ public sealed class SpeechPipeline : IDisposable
 
         for (var i = 0; i < n; i++)
             _shorts[i] = (short)Math.Clamp(MathF.Round(input[i] * 32768f), short.MinValue, short.MaxValue);
+        if (!_open && speech)
+            RestartSpotters();
+        Spot(input);
+        if (n == Block)
+        {
+            Array.Copy(input, 0, _kwsRing, _kwsNext * Block, Block);
+            _kwsNext = (_kwsNext + 1) % KwsReplayBlocks;
+            _kwsCount = Math.Min(_kwsCount + 1, KwsReplayBlocks);
+        }
         Gate(speech, n);
 
         if (_calibrating)
             Meter(input);
+    }
+
+    private void Spot(float[] input)
+    {
+        if (_main.Feed(input) is { } keyword)
+        {
+            Candidate(_main.Threshold, keyword);
+            Detect(KwsSource, keyword, _pos, null, null);
+        }
+        foreach (var s in _extra)
+            if (s.Feed(input) is { } k)
+                Candidate(s.Threshold, k);
+    }
+
+    /// <summary>At each speech start after silence: fresh spotter streams, fed the last 1.0 s (the current block follows).
+    /// A stream that ran through seconds of silence or noise misses words a fresh one finds; a fresh one needs more lead-in
+    /// than the VAD's 0.5 s pre-roll gives (KWS_BENCHMARK §8).</summary>
+    private void RestartSpotters()
+    {
+        _main.NewStream();
+        foreach (var s in _extra)
+            s.NewStream();
+        for (var i = 0; i < _kwsCount; i++)
+        {
+            Array.Copy(_kwsRing, (_kwsNext - _kwsCount + i + KwsReplayBlocks) % KwsReplayBlocks * Block, _replay, 0, Block);
+            Spot(_replay);
+        }
     }
 
     /// <summary>The benchmark's VoskGate: Vosk hears the speech plus 0.5 s before it; 0.3 s after the VAD says silence the
@@ -352,6 +383,8 @@ public sealed class SpeechPipeline : IDisposable
             _quiet = speech ? 0 : _quiet + n;
             if (_quiet >= Hangover)
             {
+                // final_result, not result: keeping the speaker adaptation helped one speaker on separate clips but lost
+                // 1.6 points with changing voices on a continuous stream and nothing on the user's calls (KWS_BENCHMARK §8)
                 Final(VoskNative.vosk_recognizer_final_result(_rec));
                 _open = false;
                 Recycle();
@@ -549,7 +582,7 @@ public sealed class SpeechPipeline : IDisposable
             _open = false;
             Recycle();
         }
-        (_quiet, _preStart, _preCount) = (0, 0, 0);
+        (_quiet, _preStart, _preCount, _kwsCount) = (0, 0, 0, 0);
         _merge = default;
         _vad.Reset();
         _main.NewStream();
@@ -646,7 +679,7 @@ internal sealed class KeywordEngine : IDisposable
         c.ModelConfig.Provider = "cpu";
         c.ModelConfig.NumThreads = 1; // 2 threads spin-wait between chunks: 13x the CPU (ENGINES.md)
         c.ModelConfig.Debug = 0;
-        c.MaxActivePaths = 4;
+        c.MaxActivePaths = 5; // room in the beam for the boosted spellings of the user's voice (KWS_BENCHMARK §8)
         c.NumTrailingBlanks = 1;
         c.KeywordsScore = 1.0f;
         c.KeywordsThreshold = 0.5f; // never used: every stream keyword carries its own #threshold

@@ -335,7 +335,7 @@ public class FingerControllerTests
 
 public class SpeechModelPathsTests
 {
-    private static readonly string[] Tokens = ["<blk>", "▁PA", "T", "RI", "CK", "C", "K", "RY", "▁P", "ET", "Y"];
+    private static readonly string[] Tokens = ["<blk>", "▁PA", "T", "RI", "CK", "C", "K", "RY", "▁P", "ET", "Y", "▁BA", "D", "TH", "RO", "P"];
 
     private static void Put(string path, string content = "x")
     {
@@ -371,7 +371,8 @@ public class SpeechModelPathsTests
         var bytes = File.ReadAllBytes(models.KeywordsFile);
         Assert.NotEqual(0xEF, bytes[0]); // no BOM
         var lines = Encoding.UTF8.GetString(bytes).Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal(8, lines.Length);
+        Assert.Equal(11, lines.Length);
+        Assert.Equal("▁BA TH RO P :0.5 @PETRIK", lines[^1]); // a spelling of the user's voice, with its boost
         Assert.Equal("▁PA T RI CK @PATRICK", lines[0]); // LF only, no '\r'
         Assert.Equal(0, new FileInfo(models.NoKeywordsFile).Length); // the spotter's own list: empty, not even a line break
         Assert.EndsWith(@"vosk\vosk-model-small-uk-v3-nano-beam10", models.VoskModelDir);
@@ -442,7 +443,8 @@ public class SpeechPipelineTests
             using var engine = new KeywordEngine(models);
             Assert.NotEqual(0, engine.Native); // the reflection still finds the native spotter: allocation-free results
             Assert.StartsWith("▁PA T RI CK @PATRICK #0.30/▁PA T RI C @PATRICK #0.30/", engine.KeywordsAt(0.3));
-            Assert.Equal(8, engine.KeywordsAt(0.05).Split('/').Length);
+            Assert.Equal(11, engine.KeywordsAt(0.05).Split('/').Length);
+            Assert.EndsWith("/▁BA TH RO P :0.5 @PETRIK #0.30", engine.KeywordsAt(0.3)); // the boost stays, the threshold follows
             foreach (var threshold in new[] { 0.05, 0.2, 0.3, 0.4, 0.5 })
             {
                 using var spotter = engine.NewSpotter(threshold); // throws when sherpa-onnx refuses the list

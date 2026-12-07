@@ -2,6 +2,7 @@
 # Build: make_keywords.py <model-dir> gigaspeech.raw.txt gigaspeech.txt
 # Line: WORDS [:boost] [#threshold] [@NAME]. :boost overrides --kws-score, #threshold overrides --kws-threshold.
 # A keyword also fires on longer words that start with it (Patryka, Petriku, Petrikom), so stems are enough.
+# Global threshold 0.30 (sensitivity 5); no per-keyword thresholds. Decoder: max_active_paths 5, keywords_score 1.
 # en Patrick / Patric
 PATRICK @PATRICK
 PATRIC @PATRICK
@@ -13,3 +14,9 @@ PETRIK @PETRIK
 PETRYK @PETRIK
 PETRICK @PETRIK
 PYETRIK @PETRIK
+# uk Петрик as the English model hears a real Slavic voice (unaspirated /p/ -> B, /ɛ/ -> A, /t/ -> D or TH);
+# chosen on the user's own recording, kept only when picked independently on both halves of the calls.
+# Boost 0.5 (half the global score) so they do not crowd the spellings above out of the search beam.
+BADRICK :0.5 @PETRIK
+BATHRIC :0.5 @PETRIK
+BATHROP :0.5 @PETRIK
