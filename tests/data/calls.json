@@ -1,0 +1,30 @@
+[
+ {
+  "start": 0.9,
+  "end": 3.06,
+  "voice": "pl_PL-gosia-medium",
+  "text": "Dzień dobry, kawa jest gotowa.",
+  "call": false
+ },
+ {
+  "start": 4.26,
+  "end": 5.82,
+  "voice": "pl_PL-gosia-medium",
+  "text": "Patryku, chodź tutaj!",
+  "call": true
+ },
+ {
+  "start": 11.42,
+  "end": 13.97,
+  "voice": "pl_PL-darkman-medium",
+  "text": "Patrzę przez okno i widzę patrol.",
+  "call": false
+ },
+ {
+  "start": 15.37,
+  "end": 17.01,
+  "voice": "en_US-joe-medium",
+  "text": "Patrick, come here please.",
+  "call": true
+ }
+]
