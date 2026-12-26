@@ -1,0 +1,54 @@
+{
+  "benchmark_2026_12_06": {
+    "source": "tools/kws-bench/results/metrics.csv",
+    "settings": 310,
+    "widget": {
+      "setting": "U: kws-g-b1 ∪ uk-LM b10 gated | thr=0.3 + uk-LM b10 gated final+partial",
+      "calls_heard_percent": 74.1,
+      "noisy_percent": 43.1,
+      "false_alarms": 2,
+      "background_hours": 1.9698,
+      "false_alarms_per_hour": 1.0,
+      "similar_words_percent": 1.9,
+      "delay_median_s": 0.343
+    },
+    "spotter_alone": {
+      "setting": "kws-g-b1 | thr=0.3",
+      "calls_heard_percent": 49.4,
+      "noisy_percent": 28.7,
+      "false_alarms": 2,
+      "background_hours": 1.9698,
+      "false_alarms_per_hour": 1.0,
+      "similar_words_percent": 1.6,
+      "delay_median_s": 0.3945
+    },
+    "vosk_four_languages": {
+      "setting": "vosk4[en+pl+ru+uk-nano] | final+partial",
+      "calls_heard_percent": 98.4,
+      "noisy_percent": 91.9,
+      "false_alarms": 614,
+      "background_hours": 1.9698,
+      "false_alarms_per_hour": 311.7,
+      "similar_words_percent": 56.3,
+      "delay_median_s": -0.02
+    },
+    "whisper_tiny": {
+      "setting": "wh-tiny | any(fuzzy)",
+      "calls_heard_percent": 67.5,
+      "noisy_percent": 43.1,
+      "false_alarms": 0,
+      "background_hours": 1.9698,
+      "false_alarms_per_hour": 0.0,
+      "similar_words_percent": 0.2,
+      "delay_median_s": 3.5525
+    }
+  },
+  "live_2026_12_06": {
+    "source": "docs/acceptance/4b_live_10min.csv",
+    "minutes": 11.7,
+    "cpu_percent_of_one_core": 8.6,
+    "private_mb_mean": 208,
+    "private_mb_max": 225
+  },
+  "charts_drawn": "2026-12-26"
+}
