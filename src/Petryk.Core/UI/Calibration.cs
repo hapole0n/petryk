@@ -34,9 +34,9 @@ public static class KwsThreshold
     /// <summary>0.55 - 0.05 × sensitivity: 1 → 0.50, 5 → 0.30, 10 → 0.05 (out-of-range values are clamped).</summary>
     public static double For(int sensitivity) => (double)(0.55m - 0.05m * Math.Clamp(sensitivity, MinSensitivity, MaxSensitivity));
 
-    /// <summary>"5 · threshold 0.30"</summary>
+    /// <summary>"5, threshold 0.30"</summary>
     public static string Describe(int sensitivity) =>
-        $"{Math.Clamp(sensitivity, MinSensitivity, MaxSensitivity)} · threshold {For(sensitivity).ToString("0.00", CultureInfo.InvariantCulture)}";
+        $"{Math.Clamp(sensitivity, MinSensitivity, MaxSensitivity)}, threshold {For(sensitivity).ToString("0.00", CultureInfo.InvariantCulture)}";
 }
 
 /// <summary>The input level meter's scale: -60..0 dBFS; its middle, -30 dBFS, is a good speech level at 2 m.</summary>

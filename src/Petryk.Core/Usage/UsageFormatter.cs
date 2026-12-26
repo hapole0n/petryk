@@ -33,24 +33,24 @@ public static class UsageFormatter
         _ => "no source",
     };
 
-    /// <summary>Narrow taskbar mode: "5h 42% · 7d 69%".</summary>
+    /// <summary>Narrow taskbar mode: "5h 42%, 7d 69%".</summary>
     public static string Compact(UsageView v)
     {
         var parts = Main(v).Select(w => $"{w.Label} {Percent(w)}").ToList();
-        return parts.Count > 0 ? string.Join(" · ", parts) : "no data";
+        return parts.Count > 0 ? string.Join(", ", parts) : "no data";
     }
 
-    /// <summary>Panel line for one window: "42% left · resets Thu 11 Dec 18:40 (in 2 h 13 min)".</summary>
+    /// <summary>Panel line for one window: "42% left, resets Thu 11 Dec 18:40 (in 2 h 13 min)".</summary>
     public static string Describe(WindowView w, UsageView v)
     {
         var left = $"{Percent(w)} left";
         if (w.ResetsAtUtc is not { } r)
-            return w.IsAssumedReset ? left + " · window has reset, next reset time unknown" : left;
+            return w.IsAssumedReset ? left + ", window has reset, next reset time unknown" : left;
         var local = LocalReset(r, v.TimeZone).ToString("ddd d MMM HH:mm", Inv);
-        return $"{left} · resets {(w.IsAssumedReset ? "≈" : "")}{local} ({Countdown(r - v.NowUtc)})";
+        return $"{left}, resets {(w.IsAssumedReset ? "≈" : "")}{local} ({Countdown(r - v.NowUtc)})";
     }
 
-    /// <summary>Hover text: a line per taskbar window, then "... · updated N min ago", then the stale reason.</summary>
+    /// <summary>Hover text: a line per taskbar window, then "..., updated N min ago", then the stale reason.</summary>
     public static string Tooltip(UsageView v)
     {
         var lines = new List<string> { "Claude usage left" };
@@ -59,7 +59,7 @@ public static class UsageFormatter
             var reset = ResetShort(w, v.TimeZone);
             lines.Add($"{w.Label}: {Percent(w)} left" + (reset.Length > 0 ? $", resets {reset}" : ""));
         }
-        lines.Add(v.UpdatedAtUtc is { } u ? $"{SourceName(v.Source)} · updated {Ago(v.NowUtc - u)}" : "No usage data yet");
+        lines.Add(v.UpdatedAtUtc is { } u ? $"{SourceName(v.Source)}, updated {Ago(v.NowUtc - u)}" : "No usage data yet");
         if (v.IsStale)
             lines.Add("Stale: " + v.StaleDetail);
         return string.Join('\n', lines);

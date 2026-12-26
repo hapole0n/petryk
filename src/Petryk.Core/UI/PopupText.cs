@@ -27,7 +27,7 @@ public static class PopupText
             rows,
             rows.Count == 0 && v.UpdatedAtUtc is not null ? "No usage windows reported." : null,
             v.UpdatedAtUtc is { } u
-                ? $"{UsageFormatter.SourceName(v.Source)} · updated {UsageFormatter.Ago(nowUtc - u)} ({TimeZoneInfo.ConvertTime(u, v.TimeZone).ToString("HH:mm", Inv)})"
+                ? $"{UsageFormatter.SourceName(v.Source)}, updated {UsageFormatter.Ago(nowUtc - u)} ({TimeZoneInfo.ConvertTime(u, v.TimeZone).ToString("HH:mm", Inv)})"
                 : "No usage data yet",
             v.IsStale ? "Stale: " + v.StaleDetail : null,
             string.IsNullOrWhiteSpace(refreshStatus) ? null : refreshStatus,
@@ -36,18 +36,18 @@ public static class PopupText
             MicStatusText.TooltipHint(mic) is not null);
     }
 
-    /// <summary>"5-hour window", "7-day window", "7-day · Opus" (per-model weekly limits), else the label ("Extra usage").</summary>
+    /// <summary>"5-hour window", "7-day window", "7-day, Opus" (per-model weekly limits), else the label ("Extra usage").</summary>
     public static string Heading(WindowView w) => w.Key switch
     {
         "five_hour" => "5-hour window",
         "seven_day" => "7-day window",
-        _ when w.Key.StartsWith("model:", StringComparison.Ordinal) || w.Key.StartsWith("seven_day_", StringComparison.Ordinal) => "7-day · " + w.Label,
+        _ when w.Key.StartsWith("model:", StringComparison.Ordinal) || w.Key.StartsWith("seven_day_", StringComparison.Ordinal) => "7-day, " + w.Label,
         _ => w.Label,
     };
 
     /// <summary>
-    /// Exact reset: "Resets Thu 11 Dec 18:40"; "Assumed reset · next ≈Thu 18 Dec 09:00" when the last reset passed with no
-    /// newer data. A row older than the view's update time says so: " · as of 9 h 0 min ago".
+    /// Exact reset: "Resets Thu 11 Dec 18:40"; "Assumed reset, next ≈Thu 18 Dec 09:00" when the last reset passed with no
+    /// newer data. A row older than the view's update time says so: ", as of 9 h 0 min ago".
     /// </summary>
     public static string Reset(WindowView w, UsageView v, DateTimeOffset nowUtc)
     {
@@ -56,10 +56,10 @@ public static class PopupText
         {
             (false, null) => "Reset time unknown",
             (false, _) => "Resets " + at,
-            (true, null) => "Assumed reset · next reset time unknown",
-            (true, _) => "Assumed reset · next ≈" + at,
+            (true, null) => "Assumed reset, next reset time unknown",
+            (true, _) => "Assumed reset, next ≈" + at,
         };
-        return v.UpdatedAtUtc - w.AsOfUtc >= TimeSpan.FromMinutes(1) ? $"{text} · as of {UsageFormatter.Ago(nowUtc - w.AsOfUtc!.Value)}" : text;
+        return v.UpdatedAtUtc - w.AsOfUtc >= TimeSpan.FromMinutes(1) ? $"{text}, as of {UsageFormatter.Ago(nowUtc - w.AsOfUtc!.Value)}" : text;
     }
 
     /// <summary>Live countdown, rounded up to the second: "in 3 d 4 h 12 min", "in 2 h 5 min 09 s", "in 4 min 09 s", "in 9 s", "now".</summary>

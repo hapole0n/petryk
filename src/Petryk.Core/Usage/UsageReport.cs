@@ -110,7 +110,7 @@ public static class UsageReport
 
     internal static void Write(TextWriter output, string text)
     {
-        output.WriteLine(text.Replace('≈', '~').Replace('·', '-'));
+        output.WriteLine(text.Replace('≈', '~'));
         output.Flush();
     }
 }
