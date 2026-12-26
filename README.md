@@ -32,7 +32,8 @@ dotnet run --project src\Petryk -- --demo
 ```
 
 You need Windows 11 and the .NET SDK 10. The installation with models and start after sign-in is in [docs/INSTALL.md](docs/INSTALL.md).
-The film above as mp4 is in the [release](https://github.com/hapole0n/petryk/releases). There is no ready exe in it, because this version has not been tried on a real taskbar yet.
+The films of this page as mp4 are in the [release](https://github.com/hapole0n/petryk/releases). There is no ready exe in it, because this
+version has not been tried on a real taskbar yet.
 
 ## How the name is recognised
 
@@ -49,7 +50,7 @@ flowchart LR
 I compared 310 settings of three engines (sherpa-onnx, Vosk, Whisper) on synthetic speech in four languages: 320 calls, 45 minutes of
 similar words and 1.97 hours of background without the name.
 
-![Calls heard against false alarms per hour for every setting, the chosen one is marked](docs/assets/engines.png)
+![Calls heard against false alarms per hour for the settings, the chosen one is marked](docs/assets/engines.png)
 
 | Engine | Calls heard | False alarms per hour | Delay |
 |---|---|---|---|

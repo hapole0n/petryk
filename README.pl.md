@@ -32,7 +32,8 @@ dotnet run --project src\Petryk -- --demo
 ```
 
 Potrzebny jest Windows 11 i .NET SDK 10. Instalację z modelami i uruchamianiem po zalogowaniu opisuje [docs/INSTALL.md](docs/INSTALL.md).
-Film z góry strony jako mp4 leży w [wydaniu](https://github.com/hapole0n/petryk/releases). Gotowego exe tam nie ma, bo tej wersji nikt jeszcze nie sprawdził na prawdziwym pasku.
+Filmy z tej strony jako mp4 leżą w [wydaniu](https://github.com/hapole0n/petryk/releases). Gotowego exe tam nie ma, bo tej wersji nikt
+jeszcze nie sprawdził na prawdziwym pasku.
 
 ## Jak rozpoznaje imię
 
@@ -49,7 +50,7 @@ flowchart LR
 Porównałem 310 ustawień trzech silników (sherpa-onnx, Vosk, Whisper) na syntetycznej mowie w czterech językach. Było to 320 zawołań,
 45 minut podobnych słów i 1,97 godziny tła bez imienia.
 
-![Usłyszane zawołania i fałszywe alarmy na godzinę dla każdego ustawienia, wybrane jest zaznaczone](docs/assets/engines.png)
+![Usłyszane zawołania i fałszywe alarmy na godzinę dla ustawień, wybrane jest zaznaczone](docs/assets/engines.png)
 
 | Silnik | Usłyszane zawołania | Fałszywe alarmy na godzinę | Opóźnienie |
 |---|---|---|---|
