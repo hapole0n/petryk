@@ -203,17 +203,17 @@ public class UsageFormatterTests
         Assert.Equal("18:40", UsageFormatter.ResetShort(v.FiveHour!, Warsaw));
         Assert.Equal("69%", UsageFormatter.Percent(v.SevenDay!));
         Assert.Equal("Thu 09:00", UsageFormatter.ResetShort(v.SevenDay!, Warsaw));
-        Assert.Equal("5h 42% · 7d 69%", UsageFormatter.Compact(v));
+        Assert.Equal("5h 42%, 7d 69%", UsageFormatter.Compact(v));
         Assert.Equal("""
             Claude usage left
             5h: 42% left, resets 18:40
             7d: 69% left, resets Thu 09:00
-            Claude usage API · updated 3 min ago
+            Claude usage API, updated 3 min ago
             """.ReplaceLineEndings("\n"), UsageFormatter.Tooltip(v));
         Assert.Equal("""
-            5h: 42% left · resets Thu 10 Dec 18:40 (in 3 h 40 min)
-            7d: 69% left · resets Thu 17 Dec 09:00 (in 6 d 18 h)
-            Opus: 88% left · resets Thu 17 Dec 09:00 (in 6 d 18 h)
+            5h: 42% left, resets Thu 10 Dec 18:40 (in 3 h 40 min)
+            7d: 69% left, resets Thu 17 Dec 09:00 (in 6 d 18 h)
+            Opus: 88% left, resets Thu 17 Dec 09:00 (in 6 d 18 h)
             Source: Claude usage API, updated 3 min ago (Thu 10 Dec 14:57)
             """.ReplaceLineEndings("\n"), UsageFormatter.Panel(v));
     });
@@ -240,9 +240,9 @@ public class UsageFormatterTests
             Now.AddHours(-9), UsageSource.OAuth);
         var v = UsageAggregator.Compose(a, b, SourceStatus.Ok, SourceStatus.RateLimited, Now, Warsaw);
         Assert.Equal("""
-            5h: 42% left · resets Thu 10 Dec 18:40 (in 3 h 40 min)
-            7d: 69% left · resets Thu 17 Dec 09:00 (in 6 d 18 h)
-            Opus: 88% left · resets Thu 17 Dec 09:00 (in 6 d 18 h) (as of 9 h 0 min ago)
+            5h: 42% left, resets Thu 10 Dec 18:40 (in 3 h 40 min)
+            7d: 69% left, resets Thu 17 Dec 09:00 (in 6 d 18 h)
+            Opus: 88% left, resets Thu 17 Dec 09:00 (in 6 d 18 h) (as of 9 h 0 min ago)
             Source: Claude Code status line, updated just now (Thu 10 Dec 15:00)
             """.ReplaceLineEndings("\n"), UsageFormatter.Panel(v));
     }
@@ -256,9 +256,9 @@ public class UsageFormatterTests
         Assert.Equal("≈100%", UsageFormatter.Percent(v.FiveHour!));
         Assert.Equal("", UsageFormatter.ResetShort(v.FiveHour!, Warsaw));
         Assert.Equal("≈Thu 14:55", UsageFormatter.ResetShort(v.SevenDay!, Warsaw));
-        Assert.Equal("5h ≈100% · 7d ≈100%", UsageFormatter.Compact(v));
-        Assert.Equal("≈100% left · window has reset, next reset time unknown", UsageFormatter.Describe(v.FiveHour!, v));
-        Assert.Equal("≈100% left · resets ≈Thu 17 Dec 14:55 (in 6 d 23 h)", UsageFormatter.Describe(v.SevenDay!, v));
+        Assert.Equal("5h ≈100%, 7d ≈100%", UsageFormatter.Compact(v));
+        Assert.Equal("≈100% left, window has reset, next reset time unknown", UsageFormatter.Describe(v.FiveHour!, v));
+        Assert.Equal("≈100% left, resets ≈Thu 17 Dec 14:55 (in 6 d 23 h)", UsageFormatter.Describe(v.SevenDay!, v));
     }
 
     [Fact]
@@ -269,7 +269,7 @@ public class UsageFormatterTests
         Assert.Equal("09:30", ResetShort5h(reset));
         var v = UsageAggregator.Compose(null, new UsageSnapshot(new UsageWindow(50, reset), null, [], T("2026-12-06T08:00:00Z"), UsageSource.OAuth),
             SourceStatus.Ok, SourceStatus.Ok, T("2026-12-06T08:00:00Z"), Warsaw);
-        Assert.Equal("50% left · resets Sun 6 Dec 09:30 (in 29 min)", UsageFormatter.Describe(v.FiveHour!, v));
+        Assert.Equal("50% left, resets Sun 6 Dec 09:30 (in 29 min)", UsageFormatter.Describe(v.FiveHour!, v));
         Assert.Equal("Resets Sun 6 Dec 09:30", Petryk.UI.PopupText.Reset(v.FiveHour!, v, T("2026-12-06T08:00:00Z")));
         Assert.Equal("09:29", ResetShort5h(T("2026-12-06T08:29:29Z"))); // nearest, not up
     }
@@ -285,7 +285,7 @@ public class UsageFormatterTests
         var v = UsageAggregator.Compose(null, new UsageSnapshot(new UsageWindow(50, T("2026-03-29T03:00:00Z")), null, [], now, UsageSource.OAuth),
             SourceStatus.Ok, SourceStatus.Ok, now, Warsaw);
         // The wall clock moves 4 h (01:00 -> 05:00) but only 3 h pass.
-        Assert.Equal("50% left · resets Sun 29 Mar 05:00 (in 3 h 0 min)", UsageFormatter.Describe(v.FiveHour!, v));
+        Assert.Equal("50% left, resets Sun 29 Mar 05:00 (in 3 h 0 min)", UsageFormatter.Describe(v.FiveHour!, v));
     }
 
     [Fact]

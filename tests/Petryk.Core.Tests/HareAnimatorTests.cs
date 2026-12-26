@@ -5,7 +5,7 @@ namespace Petryk.Tests;
 
 public class HareAnimatorTests
 {
-    private static readonly SpriteAtlas Atlas = RenderTestUtil.Atlas;
+    private static readonly SpriteAtlas Atlas = SpriteAtlas.LoadEmbedded();
     private static readonly DateTimeOffset Start = T("2026-12-07T12:00:00Z");
     private static readonly TimeSpan Ms = TimeSpan.FromMilliseconds(1), MinFrame = TimeSpan.FromMilliseconds(84);
 

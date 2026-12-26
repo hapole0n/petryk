@@ -461,7 +461,7 @@ public sealed class StatusLineMergeTests : IDisposable
     {
         Write(Now.AddHours(-2), $$"""{"five_hour":{{W(97, Now.AddHours(-1))}},"seven_day":{{W(40, Now.AddDays(3))}}}""");
         Write(Now.AddMinutes(-30), $$"""{"seven_day":{{W(40, Now.AddDays(3))}}}"""); // Claude Code dropped five_hour at its reset
-        Assert.Equal("5h ≈100% · 7d 60%", Compact()); // the 5h row used to vanish
+        Assert.Equal("5h ≈100%, 7d 60%", Compact()); // the 5h row used to vanish
 
         Write(Now.AddMinutes(-20), $$"""{"five_hour":{{W(10, Now.AddHours(4))}},"seven_day":{{W(41, Now.AddDays(3))}}}""");
         Write(Now.AddMinutes(-10), $$"""{"seven_day":{{W(41, Now.AddDays(3))}}}"""); // dropped before its reset: not kept
@@ -632,7 +632,7 @@ public sealed class PrintUsageTests : IDisposable
     private static (int Exit, string Text) Print(UsageService usage, bool force = false)
     {
         var output = new StringWriter();
-        var exit = ConsoleCommands.PrintUsage(output, usage, force, Warsaw);
+        var exit = UsageReport.Print(output, usage, force, Warsaw);
         return (exit, output.ToString());
     }
 
@@ -650,7 +650,7 @@ public sealed class PrintUsageTests : IDisposable
         Assert.Contains("status ClaudeCodeNotSeen, file missing", text);
         Assert.Contains("access token present (not shown), subscription pro", text);
         Assert.Contains("live request: HTTP 200, usage received", text);
-        Assert.Contains("widget, narrow: 5h 52% - 7d 36%", text);
+        Assert.Contains("widget, narrow: 5h 52%, 7d 36%", text);
         Assert.Contains("widget row: 5h | 52% left | ", text);
         Assert.Contains("Source: Claude usage API, updated just now", text);
         Assert.DoesNotContain(Token, text);

@@ -375,7 +375,8 @@ public class SpeechModelPathsTests
         Assert.Equal("▁BA TH RO P :0.5 @PETRIK", lines[^1]); // a spelling of my voice, with its boost
         Assert.Equal("▁PA T RI CK @PATRICK", lines[0]); // LF only, no '\r'
         Assert.Equal(0, new FileInfo(models.NoKeywordsFile).Length); // the spotter's own list: empty, not even a line break
-        Assert.EndsWith(@"vosk\vosk-model-small-uk-v3-nano-beam10", models.VoskModelDir);
+        Assert.NotNull(models.VoskModelDir);
+        Assert.EndsWith(Path.Combine("vosk", "vosk-model-small-uk-v3-nano-beam10"), models.VoskModelDir);
         Assert.Equal("--min-active=200\n--beam=10.0\n--lattice-beam=6.0\n", File.ReadAllText(Path.Combine(models.VoskModelDir, "conf", "model.conf")));
         Assert.True(File.Exists(Path.Combine(models.VoskModelDir, "am", "final.mdl")));
         Assert.Contains("--beam=13.0", File.ReadAllText(Path.Combine(dir.Path, "vosk", "vosk-model-small-uk-v3-nano", "conf", "model.conf")));

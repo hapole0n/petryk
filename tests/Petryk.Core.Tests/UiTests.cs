@@ -48,11 +48,9 @@ public class PopupTextTests
             },
             m.Rows);
         Assert.Null(m.NoWindowsText);
-        Assert.Equal("Claude Code status line · updated 2 min ago (14:58)", m.SourceText); // live clock: 2.5 min after the fetch
+        Assert.Equal("Claude Code status line, updated 2 min ago (14:58)", m.SourceText); // live clock: 2.5 min after the fetch
         Assert.Null(m.StaleText);
         Assert.Equal("Next refresh possible at 15:02:30", m.RefreshStatus);
-        Assert.Equal(new System.Windows.GridLength(42, System.Windows.GridUnitType.Star), m.Rows[0].Fill);
-        Assert.Equal(new System.Windows.GridLength(58, System.Windows.GridUnitType.Star), m.Rows[0].Rest);
     }
 
     [Fact]
@@ -62,7 +60,7 @@ public class PopupTextTests
         var m = PopupText.Build(view, NoMic, null, Now, refreshStatus: "  ");
 
         Assert.Equal("Stale: No network connection to api.anthropic.com.", m.StaleText);
-        Assert.Equal("Claude Code status line · updated 42 min ago (14:18)", m.SourceText);
+        Assert.Equal("Claude Code status line, updated 42 min ago (14:18)", m.SourceText);
         Assert.Equal([Severity.Red, Severity.Amber], m.Rows.Select(r => r.Severity));
         Assert.Null(m.RefreshStatus); // blank status is hidden
     }
@@ -73,8 +71,8 @@ public class PopupTextTests
         var view = Compose(Snap(Now.AddMinutes(-4), new(97, Now.AddMinutes(-3)), new(88, T("2026-12-10T13:58:00Z"))));
         var m = PopupText.Build(view, NoMic, null, Now, null);
 
-        Assert.Equal(new PopupRow("5-hour window", "≈100%", 100, Severity.Normal, "Assumed reset · next reset time unknown", ""), m.Rows[0]);
-        Assert.Equal(new PopupRow("7-day window", "≈100%", 100, Severity.Normal, "Assumed reset · next ≈Thu 17 Dec 14:58", "≈ in 6 d 23 h 58 min"),
+        Assert.Equal(new PopupRow("5-hour window", "≈100%", 100, Severity.Normal, "Assumed reset, next reset time unknown", ""), m.Rows[0]);
+        Assert.Equal(new PopupRow("7-day window", "≈100%", 100, Severity.Normal, "Assumed reset, next ≈Thu 17 Dec 14:58", "≈ in 6 d 23 h 58 min"),
             m.Rows[1]);
     }
 
@@ -86,8 +84,8 @@ public class PopupTextTests
         var view = UsageAggregator.Compose(newer, older with { Source = UsageSource.OAuth }, SourceStatus.Ok, SourceStatus.Ok, Now, Warsaw);
         var m = PopupText.Build(view, NoMic, null, Now, null);
 
-        Assert.Equal(["5-hour window", "7-day · Fable", "Extra usage"], m.Rows.Select(r => r.Heading));
-        Assert.Equal("Reset time unknown · as of 9 h 0 min ago", m.Rows[2].Reset);
+        Assert.Equal(["5-hour window", "7-day, Fable", "Extra usage"], m.Rows.Select(r => r.Heading));
+        Assert.Equal("Reset time unknown, as of 9 h 0 min ago", m.Rows[2].Reset);
         Assert.Equal("", m.Rows[2].Countdown);
     }
 
@@ -146,28 +144,28 @@ public class PopupPlacementTests
     [Fact]
     public void Centred_above_the_anchor_with_the_gap()
     {
-        var p = Placement.Above(new Rectangle(270, 1026, 290, 48), new Size(425, 555), 10, Work);
+        var p = PopupPlacement.Above(new Rectangle(270, 1026, 290, 48), new Size(425, 555), 10, Work);
         Assert.Equal(new Point(203, 1020 - 10 - 555), p);
     }
 
     [Fact]
     public void Kept_inside_the_work_area_sideways()
     {
-        Assert.Equal(10, Placement.Above(new Rectangle(0, 1026, 100, 48), new Size(425, 555), 10, Work).X);
-        Assert.Equal(1920 - 10 - 425, Placement.Above(new Rectangle(1850, 1026, 60, 48), new Size(425, 555), 10, Work).X);
+        Assert.Equal(10, PopupPlacement.Above(new Rectangle(0, 1026, 100, 48), new Size(425, 555), 10, Work).X);
+        Assert.Equal(1920 - 10 - 425, PopupPlacement.Above(new Rectangle(1850, 1026, 60, 48), new Size(425, 555), 10, Work).X);
     }
 
     [Fact]
     public void Below_a_taskbar_at_the_top()
     {
         var work = new Rectangle(0, 60, 1920, 1020);
-        Assert.Equal(new Point(203, 60 + 10), Placement.Above(new Rectangle(270, 6, 290, 48), new Size(425, 555), 10, work));
+        Assert.Equal(new Point(203, 60 + 10), PopupPlacement.Above(new Rectangle(270, 6, 290, 48), new Size(425, 555), 10, work));
     }
 
     [Fact]
     public void Taller_than_the_screen_stays_on_it()
     {
-        var p = Placement.Above(new Rectangle(270, 1026, 290, 48), new Size(425, 1200), 10, Work);
+        var p = PopupPlacement.Above(new Rectangle(270, 1026, 290, 48), new Size(425, 1200), 10, Work);
         Assert.Equal(10, p.Y);
     }
 }

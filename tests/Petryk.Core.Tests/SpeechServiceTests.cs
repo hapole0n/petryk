@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Petryk.Audio;
 using Petryk.Infrastructure;
+using Petryk.Speech;
 using NAudio.Wave;
 
 namespace Petryk.Tests;

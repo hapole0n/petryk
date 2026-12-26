@@ -70,12 +70,12 @@ public class CalibrationTests
     private static readonly DateTimeOffset T0 = T("2026-12-10T14:00:00Z"); // 15:00:00 in Warsaw
 
     [Theory]
-    [InlineData(1, 0.50, "1 · threshold 0.50")]
-    [InlineData(5, 0.30, "5 · threshold 0.30")]
-    [InlineData(7, 0.20, "7 · threshold 0.20")]
-    [InlineData(10, 0.05, "10 · threshold 0.05")]
-    [InlineData(0, 0.50, "1 · threshold 0.50")]
-    [InlineData(15, 0.05, "10 · threshold 0.05")]
+    [InlineData(1, 0.50, "1, threshold 0.50")]
+    [InlineData(5, 0.30, "5, threshold 0.30")]
+    [InlineData(7, 0.20, "7, threshold 0.20")]
+    [InlineData(10, 0.05, "10, threshold 0.05")]
+    [InlineData(0, 0.50, "1, threshold 0.50")]
+    [InlineData(15, 0.05, "10, threshold 0.05")]
     public void Sensitivity_sets_the_kws_threshold(int sensitivity, double threshold, string text) => WithCulture("pl-PL", () =>
     {
         Assert.Equal(threshold, KwsThreshold.For(sensitivity), 10);
@@ -282,10 +282,11 @@ public class SettingsChoiceTests
     public void Speech_model_choices_default_to_Ukrainian_and_keep_a_hand_edited_name()
     {
         var form = SettingsForm.From(new AppSettings(), []);
-        Assert.Equal(["Ukrainian (default)", "Russian"], form.SpeechModels.Select(c => c.Label));
+        Assert.Equal(["Ukrainian (default)", "Russian", "None: English and Polish only, less memory"], form.SpeechModels.Select(c => c.Label));
         Assert.Equal(SettingsForm.UkrainianModel, form.SpeechModel!.Value);
 
         Assert.Equal("Russian", SettingsForm.From(new AppSettings { VoskModel = SettingsForm.RussianModel }, []).SpeechModel!.Label);
+        Assert.Equal(form.SpeechModels[2], SettingsForm.From(new AppSettings { VoskModel = SpeechModelPaths.NoVosk }, []).SpeechModel);
 
         var custom = SettingsForm.From(new AppSettings { VoskModel = "vosk-model-small-uk-v3-nano" }, []);
         Assert.Equal(new Choice("vosk-model-small-uk-v3-nano", "vosk-model-small-uk-v3-nano"), custom.SpeechModel);
