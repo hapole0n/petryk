@@ -12,18 +12,18 @@ public class MicStatusTextTests
     private const string Nb = "\u00A0"; // no-break space: a wrapped status moves to the next line whole
 
     [Theory]
-    [InlineData(MicProblem.None, true, Device, null, "Microphone: " + Device + " —" + Nb + "listening")]
+    [InlineData(MicProblem.None, true, Device, null, "Microphone: " + Device + "," + Nb + "listening")]
     [InlineData(MicProblem.None, true, null, null, "Microphone: listening")]
-    [InlineData(MicProblem.None, false, Device, null, "Microphone: " + Device + " —" + Nb + "starting…")]
-    [InlineData(MicProblem.PausedDisplayOff, false, Device, null, "Microphone: " + Device + " —" + Nb + "paused while the display is off")]
+    [InlineData(MicProblem.None, false, Device, null, "Microphone: " + Device + "," + Nb + "starting…")]
+    [InlineData(MicProblem.PausedDisplayOff, false, Device, null, "Microphone: " + Device + "," + Nb + "paused while the display is off")]
     [InlineData(MicProblem.AccessDenied, false, Device, null,
         "Microphone: access is off in Windows Settings" + Nb + "›" + Nb + "Privacy" + Nb + "&" + Nb + "security" + Nb + "›" + Nb + "Microphone")]
-    [InlineData(MicProblem.NotFound, false, null, null, "Microphone: built-in microphone not found — choose one in Settings")]
-    [InlineData(MicProblem.DeviceLost, false, Device, null, "Microphone: " + Device + " lost —" + Nb + "reconnecting")]
-    [InlineData(MicProblem.DeviceLost, false, " ", null, "Microphone: device lost — reconnecting")]
-    [InlineData(MicProblem.ModelsMissing, false, Device, null, "Microphone: speech models missing — reinstall Petryk")]
-    [InlineData(MicProblem.Error, false, Device, "audio engine error 0x88890004", "Microphone: error — audio engine error 0x88890004")]
-    [InlineData(MicProblem.Error, false, Device, null, "Microphone: error — see the logs")]
+    [InlineData(MicProblem.NotFound, false, null, null, "Microphone: built-in microphone not found, choose one in Settings")]
+    [InlineData(MicProblem.DeviceLost, false, Device, null, "Microphone: " + Device + " lost," + Nb + "reconnecting")]
+    [InlineData(MicProblem.DeviceLost, false, " ", null, "Microphone: device lost, reconnecting")]
+    [InlineData(MicProblem.ModelsMissing, false, Device, null, "Microphone: speech models missing, reinstall Petryk")]
+    [InlineData(MicProblem.Error, false, Device, "audio engine error 0x88890004", "Microphone: error, audio engine error 0x88890004")]
+    [InlineData(MicProblem.Error, false, Device, null, "Microphone: error, see the logs")]
     public void Popup_line_for_every_state(MicProblem problem, bool listening, string? device, string? detail, string expected) =>
         Assert.Equal(expected, MicStatusText.Mic(new MicState(device, listening, problem, detail)));
 
@@ -61,7 +61,7 @@ public class MicStatusTextTests
             }
         }
         Assert.Equal("Microphone blocked in Windows privacy settings", MicStatusText.TooltipHint(new(Device, false, MicProblem.AccessDenied, null)));
-        Assert.Equal("Built-in microphone not found — choose one in Settings", MicStatusText.TooltipHint(new(null, false, MicProblem.NotFound, null)));
+        Assert.Equal("Built-in microphone not found, choose one in Settings", MicStatusText.TooltipHint(new(null, false, MicProblem.NotFound, null)));
     }
 }
 
@@ -99,7 +99,7 @@ public class CalibrationTests
     [InlineData(2.0, "0 dBFS")]
     [InlineData(-61.0, "below -60 dBFS")]
     [InlineData(double.NegativeInfinity, "below -60 dBFS")]
-    [InlineData(double.NaN, "—")]
+    [InlineData(double.NaN, "-")]
     public void Level_text(double dbfs, string expected) => WithCulture("pl-PL", () => Assert.Equal(expected, LevelMeter.Text(dbfs)));
 
     [Fact]
@@ -159,7 +159,7 @@ public class CalibrationTests
         Assert.Equal(
             new[]
             {
-                new CalibrationRow("15:00:04", "kws", "PATRICK", "—", "event", true),
+                new CalibrationRow("15:00:04", "kws", "PATRICK", "-", "event", true),
                 new CalibrationRow("15:00:03", "vosk-final", "петрику", "0.88", "event", true),
                 new CalibrationRow("15:00:00", "kws", "PATRICK", "≥ 0.20", "below threshold", false),
             },
@@ -229,7 +229,7 @@ public class SettingsChoiceTests
         Assert.Equal(
             new Choice[]
             {
-                new("Automatic — built-in microphone (Microphone Array (Realtek(R) Audio))", null),
+                new("Automatic: built-in microphone (Microphone Array (Realtek(R) Audio))", null),
                 new("Headset (AirPods Max)", "{0.0.1}.{headset}"), // no StableId: the Id
                 new("Microphone (Iriun Webcam) (default)", "{0.0.1}.{001.{IRIUN}}"),
                 new("Microphone Array (Realtek(R) Audio)", "{0.0.1}.{001.{ARRAY}}"),
@@ -241,8 +241,8 @@ public class SettingsChoiceTests
     [Fact]
     public void Without_a_built_in_microphone_automatic_says_not_found()
     {
-        Assert.Equal("Automatic — built-in microphone (not found)", Form(null, Iriun, Headset).Microphones[0].Label);
-        Assert.Equal("Automatic — built-in microphone (not found)", Form(null).Microphones.Single().Label);
+        Assert.Equal("Automatic: built-in microphone (not found)", Form(null, Iriun, Headset).Microphones[0].Label);
+        Assert.Equal("Automatic: built-in microphone (not found)", Form(null).Microphones.Single().Label);
     }
 
     [Fact]

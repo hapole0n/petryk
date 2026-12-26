@@ -169,9 +169,9 @@ public partial class MicTestWindow : Window
     {
         LevelFill.Width = 0;
         PeakMark.Visibility = Visibility.Collapsed;
-        LevelText.Text = "—";
+        LevelText.Text = "-";
         ShowSpeech(null);
-        PartialText.Text = "—";
+        PartialText.Text = "-";
     }
 
     private void ShowSpeech(bool? speech)

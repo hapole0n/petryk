@@ -47,9 +47,9 @@ public static class LevelMeter
     /// <summary>Position on the meter, 0..1; silence (-∞) and NaN give 0.</summary>
     public static double Fraction(double dbfs) => double.IsNaN(dbfs) ? 0 : Math.Clamp((dbfs - MinDb) / -MinDb, 0, 1);
 
-    /// <summary>"-34 dBFS", "below -60 dBFS", or "—" when unknown.</summary>
+    /// <summary>"-34 dBFS", "below -60 dBFS", or "-" when unknown.</summary>
     public static string Text(double dbfs) =>
-        double.IsNaN(dbfs) ? "—" : dbfs < MinDb ? "below -60 dBFS" : ((int)Math.Round(Math.Min(dbfs, 0))).ToString(CultureInfo.InvariantCulture) + " dBFS";
+        double.IsNaN(dbfs) ? "-" : dbfs < MinDb ? "below -60 dBFS" : ((int)Math.Round(Math.Min(dbfs, 0))).ToString(CultureInfo.InvariantCulture) + " dBFS";
 }
 
 /// <summary>Peak hold for the level meter: a new high moves the mark at once, a lower peak only after <c>hold</c>.</summary>
@@ -119,7 +119,7 @@ public sealed class CalibrationFeed(TimeZoneInfo timeZone)
     public void AddEvent(IList<CalibrationRow> rows, WakeWordEvent e)
     {
         Events++;
-        Add(rows, new CalibrationRow(Time(e.Utc), e.Source, e.Keyword, e.Confidence is { } c ? c.ToString("0.00", Inv) : "—", "event", true));
+        Add(rows, new CalibrationRow(Time(e.Utc), e.Source, e.Keyword, e.Confidence is { } c ? c.ToString("0.00", Inv) : "-", "event", true));
     }
 
     /// <summary>

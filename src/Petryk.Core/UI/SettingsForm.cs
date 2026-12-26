@@ -67,13 +67,13 @@ public sealed class SettingsForm
     }
 
     /// <summary>
-    /// "Automatic — built-in microphone (name or not found)" (saves null), then the active devices by name, the Windows
+    /// "Automatic: built-in microphone (name or not found)" (saves null), then the active devices by name, the Windows
     /// default marked; each saves its StableId, else its Id. A saved device that is not active now stays as a choice, so a
     /// save does not drop it.
     /// </summary>
     public static IReadOnlyList<Choice> MicrophoneChoices(IReadOnlyList<CaptureDevice> devices, string? savedId)
     {
-        var choices = new List<Choice> { new($"Automatic — built-in microphone ({CaptureDevices.PickBuiltIn(devices)?.Name ?? "not found"})", null) };
+        var choices = new List<Choice> { new($"Automatic: built-in microphone ({CaptureDevices.PickBuiltIn(devices)?.Name ?? "not found"})", null) };
         choices.AddRange(devices.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
             .Select(d => new Choice(d.IsDefault ? d.Name + " (default)" : d.Name, d.StableId ?? d.Id)));
         if (savedId is not null && !devices.Any(d => Matches(d, savedId)))

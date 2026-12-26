@@ -31,7 +31,7 @@ public class KeywordMatcherTests
     [InlineData("Патрик")]
     [InlineData("Патрік")]
     [InlineData("Верная шпетрик.")]
-    [InlineData("— Patryk, chodź!")]
+    [InlineData("\u2014 Patryk, chodź!")]
     [InlineData("Patręku kod!")]
     public void Finds_every_form_of_the_name(string text) => Assert.Equal(1, KeywordMatcher.Count(text));
 

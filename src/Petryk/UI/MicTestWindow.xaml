@@ -75,7 +75,7 @@
 
         <Grid Margin="0,18,0,8">
             <TextBlock Text="Input level" Style="{StaticResource Heading}" />
-            <TextBlock x:Name="LevelText" Text="—" HorizontalAlignment="Right" VerticalAlignment="Bottom" FontSize="13" />
+            <TextBlock x:Name="LevelText" Text="-" HorizontalAlignment="Right" VerticalAlignment="Bottom" FontSize="13" />
         </Grid>
         <Grid x:Name="Meter" Height="10">
             <Border CornerRadius="5" Background="{DynamicResource ControlStrongFillColorDisabledBrush}" />
