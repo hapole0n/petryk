@@ -34,7 +34,7 @@ internal static class DevMic
             seconds = Math.Max(seconds, 14);
 
         var preferred = AppSettings.Load(AppPaths.SettingsFile).MicrophoneDeviceId;
-        var devices = CaptureDevices.ListActive();
+        var devices = CaptureDeviceList.ListActive();
         o.WriteLine($"Active capture endpoints: {devices.Count}");
         foreach (var d in devices.OrderByDescending(d => d.Score))
         {

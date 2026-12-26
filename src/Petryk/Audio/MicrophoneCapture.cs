@@ -1,34 +1,10 @@
 using System.Runtime.InteropServices;
-using Petryk.Infrastructure;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
+using Petryk.Infrastructure;
+using Petryk.Speech;
 
 namespace Petryk.Audio;
-
-public enum MicProblem { None, NotFound, AccessDenied, DeviceLost, ModelsMissing, PausedDisplayOff, Error }
-
-/// <summary>What the microphone does now. Problem None and not listening = not started yet.</summary>
-public sealed record MicState(string? DeviceName, bool Listening, MicProblem Problem, string? Detail);
-
-/// <summary>A block of 16 kHz mono float samples in [-1, 1]; the span is valid only during the call.</summary>
-public delegate void SamplesHandler(ReadOnlySpan<float> mono16k);
-
-/// <summary>Where the 16 kHz audio comes from: <see cref="MicrophoneCapture"/>, or <see cref="WavFileSource"/> for --mic-file.</summary>
-public interface IAudioSource : IDisposable
-{
-    MicState State { get; }
-    event Action<MicState>? StateChanged;
-    event SamplesHandler? Samples;
-    void Start();
-
-    /// <summary>Stop listening until the next <see cref="Start"/>: nothing would hear the audio (the speech engine failed).</summary>
-    void Stop();
-
-    void SetDisplayOn(bool on);
-
-    /// <param name="afterResume">After resume from sleep: skip it when the display-on event has just opened the stream.</param>
-    void Restart(bool afterResume = false);
-}
 
 /// <summary>
 /// Always-on capture from the built-in microphone: WASAPI shared mode, event-driven, 16 kHz mono float.
@@ -39,7 +15,7 @@ public interface IAudioSource : IDisposable
 /// </summary>
 public sealed class MicrophoneCapture : IAudioSource
 {
-    public const int SampleRate = 16000;
+    public const int SampleRate = SpeechPipeline.SampleRate;
     private const int BufferMs = 100; // WASAPI buffer; the engine signals every ~10 ms
 
     /// <summary>
@@ -240,7 +216,7 @@ public sealed class MicrophoneCapture : IAudioSource
             Open();
             return;
         }
-        if (CaptureDevices.Resolve(CaptureDevices.ListActive(), _preferredDeviceId()) is { } want && want.Id != _deviceId)
+        if (CaptureDevices.Resolve(CaptureDeviceList.ListActive(), _preferredDeviceId()) is { } want && want.Id != _deviceId)
         {
             Log.Info($"Microphone: switching to {want.Name}");
             _failures = 0;
@@ -287,7 +263,7 @@ public sealed class MicrophoneCapture : IAudioSource
         {
             using var enumerator = new MMDeviceEnumerator(); // fresh each attempt: survives an audio service restart
             var preferred = _preferredDeviceId();
-            pick = CaptureDevices.Resolve(CaptureDevices.ListActive(enumerator), preferred);
+            pick = CaptureDevices.Resolve(CaptureDeviceList.ListActive(enumerator), preferred);
             if (pick is null)
                 return new(MicProblem.NotFound, null, preferred is { Length: > 0 }
                     ? "the selected microphone is not connected, and no built-in microphone was found"
@@ -336,7 +312,7 @@ public sealed class MicrophoneCapture : IAudioSource
         var recorder = builder.Build();
         try
         {
-            var converter = format is null ? new SoftwareConverter(recorder.WaveFormat) : null;
+            var converter = format is null ? ConverterFor(recorder.WaveFormat) : null;
             FormatPath = converter?.Description
                 ?? $"WASAPI engine converter (AUTOCONVERTPCM, SRC_DEFAULT_QUALITY): {DeviceFormat(device)} -> 16000 Hz mono float";
             recorder.DataAvailable += (buffer, _, _, _) => Deliver(buffer, converter);
@@ -353,6 +329,12 @@ public sealed class MicrophoneCapture : IAudioSource
             recorder.Dispose();
             throw;
         }
+    }
+
+    private static SoftwareConverter ConverterFor(WaveFormat format)
+    {
+        var f = format.AsStandardWaveFormat();
+        return new SoftwareConverter(f.SampleRate, f.Channels, f.BitsPerSample, f.Encoding == WaveFormatEncoding.IeeeFloat);
     }
 
     private void Deliver(ReadOnlySpan<byte> packet, SoftwareConverter? converter)

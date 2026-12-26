@@ -35,9 +35,6 @@ public sealed class WidgetRenderer
 
     public WidgetRenderer(SpriteAtlas atlas) => _atlas = atlas;
 
-    /// <summary>Integer sprite scale for a widget height: x1 at 48 px (100 %), x2 at 60 px (125 %) and 72 px (150 %).</summary>
-    public static int SpriteScale(int heightPx) => Math.Max(1, (heightPx - 4) / 24);
-
     /// <summary>Widget widths in physical px for both modes. Stable while only the numbers change. UI thread only.</summary>
     public (int Full, int Compact) MeasureWidths(UsageView view, int heightPx, int dpi)
     {
@@ -66,7 +63,7 @@ public sealed class WidgetRenderer
         var frame = layer.Ring[(uint)Interlocked.Increment(ref layer.Next) % (uint)layer.Ring.Length];
         var dst = MemoryMarshal.Cast<byte, uint>(frame.Pixels.AsSpan());
         layer.Pixels.CopyTo(dst);
-        BlitScaled(sprite, _atlas.FrameWidth, _atlas.FrameHeight, layer.Scale, dst, frame.Width, frame.Height, layer.Sprite.X, layer.Sprite.Y);
+        PixelBlit.BlitScaled(sprite, _atlas.FrameWidth, _atlas.FrameHeight, layer.Scale, dst, frame.Width, frame.Height, layer.Sprite.X, layer.Sprite.Y);
         return frame;
     }
 
@@ -74,49 +71,6 @@ public sealed class WidgetRenderer
     internal PxRect? SpriteRect => _layer?.Sprite;
     internal IReadOnlyList<PxRect> TextBoxes => _layer?.Texts ?? [];
     internal IReadOnlyList<PxRect> BarBoxes => _layer?.Bars ?? [];
-
-    /// <summary>Nearest-neighbour blit: each source pixel becomes a scale x scale block; premultiplied "over", clipped to dst.</summary>
-    internal static void BlitScaled(ReadOnlySpan<uint> src, int srcW, int srcH, int scale, Span<uint> dst, int dstW, int dstH, int x0, int y0)
-    {
-        for (var sy = 0; sy < srcH; sy++)
-        {
-            for (var sx = 0; sx < srcW; sx++)
-            {
-                var c = src[sy * srcW + sx];
-                if (c >> 24 == 0)
-                    continue;
-                for (var by = 0; by < scale; by++)
-                {
-                    var y = y0 + sy * scale + by;
-                    if ((uint)y >= (uint)dstH)
-                        continue;
-                    for (var bx = 0; bx < scale; bx++)
-                    {
-                        var x = x0 + sx * scale + bx;
-                        if ((uint)x < (uint)dstW)
-                            dst[y * dstW + x] = c >> 24 == 255 ? c : Over(c, dst[y * dstW + x]);
-                    }
-                }
-            }
-        }
-    }
-
-    /// <summary>Premultiplied BGRA "source over destination".</summary>
-    internal static uint Over(uint src, uint dst)
-    {
-        var inv = 255 - (src >> 24);
-        uint Channel(int shift) => ((src >> shift) & 0xFF) + (((dst >> shift) & 0xFF) * inv + 127) / 255;
-        return Channel(24) << 24 | Channel(16) << 16 | Channel(8) << 8 | Channel(0);
-    }
-
-    /// <summary>Straight 0xAARRGGBB to premultiplied.</summary>
-    internal static uint Premultiply(uint argb) => Scale(argb | 0xFF000000, (argb >> 24) / 255.0);
-
-    private static uint Scale(uint c, double k)
-    {
-        uint Channel(int shift) => (uint)Math.Round(((c >> shift) & 0xFF) * k, MidpointRounding.AwayFromZero);
-        return Channel(24) << 24 | Channel(16) << 16 | Channel(8) << 8 | Channel(0);
-    }
 
     private readonly record struct Row(string Label, string Pct, string Reset, double? Fill, Severity Severity);
 
@@ -144,7 +98,7 @@ public sealed class WidgetRenderer
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(dpi);
         var f = dpi / 96.0;
         int Px(double dip) => (int)Math.Round(dip * f, MidpointRounding.AwayFromZero);
-        var p = new Plan { Height = heightPx, F = f, Scale = SpriteScale(heightPx) };
+        var p = new Plan { Height = heightPx, F = f, Scale = PixelBlit.SpriteScale(heightPx) };
         p.Sprite = new PxRect(Px(PadLeftDip), (heightPx - _atlas.FrameHeight * p.Scale) / 2, _atlas.FrameWidth * p.Scale, _atlas.FrameHeight * p.Scale);
 
         // Two lines like the taskbar clock: one line height apart, the pair centred; smaller text only when it would not fit.
@@ -268,7 +222,7 @@ public sealed class WidgetRenderer
         for (var i = 0; i < px.Length; i++)
         {
             if (stale)
-                px[i] = Scale(px[i], StaleDim);
+                px[i] = PixelBlit.Dim(px[i], StaleDim);
             if (px[i] >> 24 == 0)
                 px[i] = MinAlpha;
         }
@@ -290,7 +244,7 @@ public sealed class WidgetRenderer
                 var diagonal = Math.Max(Math.Max(A(x - 1, y - 1), A(x + 1, y - 1)), Math.Max(A(x - 1, y + 1), A(x + 1, y + 1))) / 2;
                 var k = Math.Max(near, diagonal);
                 if (k > 0)
-                    px[y * w + x] = Over(px[y * w + x], Scale(halo, k / 255.0));
+                    px[y * w + x] = PixelBlit.Over(px[y * w + x], PixelBlit.Dim(halo, k / 255.0));
             }
         }
     }
@@ -339,13 +293,13 @@ public sealed class WidgetRenderer
     {
         public static readonly Palette Dark = new(
             Solid(0xFFFFFFFF), Solid(0xC8FFFFFF), Solid(0xFFFFC83D), Solid(0xFFFF8A8A),
-            Halo: Premultiply(0x73000000), Track: Premultiply(0x8C265587),
+            Halo: PixelBlit.Premultiply(0x73000000), Track: PixelBlit.Premultiply(0x8C265587),
             Blue: Bar(0xFF8FE0FC, 0xFF72C0E3, 0xFF4C79A8), Amber: Bar(0xFFFFE08A, 0xFFFFBF3C, 0xFFC27C00),
             Red: Bar(0xFFFFB0B0, 0xFFFF5C5C, 0xFFB02A2A));
 
         public static readonly Palette Light = new(
             Solid(0xE4000000), Solid(0x9E000000), Solid(0xFF9D5D00), Solid(0xFFC42B1C),
-            Halo: Premultiply(0x99FFFFFF), Track: Premultiply(0x40265587),
+            Halo: PixelBlit.Premultiply(0x99FFFFFF), Track: PixelBlit.Premultiply(0x40265587),
             Blue: Bar(0xFF72C0E3, 0xFF4C79A8, 0xFF265587), Amber: Bar(0xFFFFBF3C, 0xFFE09400, 0xFF9D5D00),
             Red: Bar(0xFFFF7A7A, 0xFFE03C3C, 0xFF9C1F1F));
 

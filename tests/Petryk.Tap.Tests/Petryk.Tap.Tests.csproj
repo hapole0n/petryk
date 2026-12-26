@@ -1,22 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Black-box tests of the PUBLISHED tap (artifacts\tap\petryk-tap.exe). Publish it first:
-       powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dotnet.ps1 publish src\Petryk.Tap -c Release -r win-x64 -o artifacts\tap -->
+  <!-- The tap as its own process, on Linux and Windows. The published NativeAOT exe is checked by scripts/tests. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
-    <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Petryk.Tap\Petryk.Tap.csproj" />
   </ItemGroup>
 
 </Project>

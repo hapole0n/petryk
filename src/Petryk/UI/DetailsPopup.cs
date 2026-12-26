@@ -104,7 +104,7 @@ public sealed class DetailsPopup
         Render();
         new WindowInteropHelper(_window).EnsureHandle();
         var (work, dpi) = UiNative.MonitorOf(anchorPx);
-        _window.MaxHeight = (work.Height - 2 * UiNative.Scale(Placement.GapDips, dpi)) * 96.0 / dpi; // many windows scroll
+        _window.MaxHeight = (work.Height - 2 * UiNative.Scale(PopupPlacement.GapDips, dpi)) * 96.0 / dpi; // many windows scroll
         _window.UpdateLayout();
         Place();
         _window.Show();
@@ -152,6 +152,6 @@ public sealed class DetailsPopup
     private void Place()
     {
         if (IsOpen)
-            Placement.MoveAbove(_window, _anchor);
+            PopupMover.MoveAbove(_window, _anchor);
     }
 }

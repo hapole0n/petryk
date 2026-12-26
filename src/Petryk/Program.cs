@@ -38,11 +38,6 @@ public static partial class Program
             AttachParentConsole();
             return Audio.DevMic.Run(args[1..], Console.Out);
         }
-        if (args is ["--kws-file", ..])
-        {
-            AttachParentConsole();
-            return Speech.DevKwsFile.Run(args[1..], Console.Out);
-        }
 
         var restarted = args is [.., RestartedFlag];
         if (restarted)
@@ -64,7 +59,7 @@ public static partial class Program
             AttachParentConsole();
             return mode switch
             {
-                AppMode.PrintUsage => ConsoleCommands.PrintUsage(Console.Out, force: args is [_, "--force"]),
+                AppMode.PrintUsage => Usage.UsageReport.Print(Console.Out, force: args is [_, "--force"]),
                 AppMode.Diagnostics => ConsoleCommands.Diagnostics(Console.Out),
                 _ => ConsoleCommands.Usage(Console.Error),
             };

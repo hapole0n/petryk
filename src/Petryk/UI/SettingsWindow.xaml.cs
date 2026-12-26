@@ -11,11 +11,11 @@ public partial class SettingsWindow : Window
     private readonly string _path;
     private readonly SettingsForm _form;
 
-    /// <param name="listDevices">The active capture devices; <see cref="CaptureDevices.ListActive"/> by default (tests stub it).</param>
+    /// <param name="listDevices">The active capture devices; <see cref="CaptureDeviceList.ListActive()"/> by default (tests stub it).</param>
     public SettingsWindow(string? settingsPath = null, Func<IReadOnlyList<CaptureDevice>>? listDevices = null)
     {
         _path = settingsPath ?? AppPaths.SettingsFile;
-        _form = SettingsForm.From(AppSettings.Load(_path), ListDevices(listDevices ?? CaptureDevices.ListActive));
+        _form = SettingsForm.From(AppSettings.Load(_path), ListDevices(listDevices ?? CaptureDeviceList.ListActive));
         ThemeMode = ThemeMode.System;
         InitializeComponent();
         DataContext = _form;

@@ -1,7 +1,7 @@
 <Window x:Class="Petryk.UI.MicTestWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:ui="clr-namespace:Petryk.UI"
+        xmlns:core="clr-namespace:Petryk.UI;assembly=Petryk.Core"
         Title="Petryk microphone test" Width="580" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True" FontSize="14">
     <!-- Like SettingsWindow: controls keep the Fluent theme's implicit styles (ThemeMode is set in code). The meter uses the
@@ -26,7 +26,7 @@
         </LinearGradientBrush>
 
         <!-- Fixed columns from the left (same as the header below), so they line up whether or not the list shows a scroll bar. -->
-        <DataTemplate DataType="{x:Type ui:CalibrationRow}">
+        <DataTemplate DataType="{x:Type core:CalibrationRow}">
             <Grid x:Name="Row" Margin="12,3,12,3">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="76" />

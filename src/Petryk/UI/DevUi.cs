@@ -162,7 +162,7 @@ internal static partial class DevUi
         EndMenu();
     }
 
-    /// <summary>Where the widget sits on this machine's taskbar (docs/recon/taskbar.md): the gap left of Start, about x 270..560.</summary>
+    /// <summary>Where the widget sits on this machine's taskbar (tools/recon): the gap left of Start, about x 270..560.</summary>
     private static Rectangle WidgetAnchor()
     {
         var tray = UiNative.WindowRect(FindWindowW("Shell_TrayWnd", null));

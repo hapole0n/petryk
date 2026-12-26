@@ -1,11 +1,19 @@
 <Project>
-  <!-- Shared by every project under this folder. -->
+  <!-- Shared by every project of the repository. -->
   <PropertyGroup>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Deterministic>true</Deterministic>
-    <Version>0.1.0</Version>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- The WPF projects compile on Linux and macOS too; they only run on Windows. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Version>1.0.0</Version>
     <Product>Petryk</Product>
+    <Authors>Oleh Kropyva</Authors>
+    <Copyright>Copyright (c) 2026 Oleh Kropyva</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/hapole0n/petryk</RepositoryUrl>
   </PropertyGroup>
 </Project>

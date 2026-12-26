@@ -59,7 +59,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        Log.Info($"Petryk {ConsoleCommands.Version} started ({Mode}{(ForceTopLevel ? ", top-level window" : "")}"
+        Log.Info($"Petryk {AppInfo.Version} started ({Mode}{(ForceTopLevel ? ", top-level window" : "")}"
             + $"{(MicFile is null ? "" : ", microphone replaced by " + MicFile)})");
 
         var atlas = SpriteAtlas.LoadEmbedded();
@@ -130,7 +130,11 @@ public partial class App : Application
             usage.ViewChanged += () => Dispatcher.BeginInvoke(DispatcherPriority.Normal, () => OnView(usage.Current));
             usage.Start();
 
-            var speech = _speech = new SpeechService(settings, MicFile);
+            SpeechService speech = null!; // the microphone reads the saved device from the service at every attempt to open
+            IAudioSource source = MicFile is null
+                ? new MicrophoneCapture(() => speech.Settings.MicrophoneDeviceId, TimeProvider.System)
+                : new WavFileSource(MicFile);
+            _speech = speech = new SpeechService(settings, source);
             _mic = speech.Mic;
             _finger = new FingerController(TimeProvider.System, () =>
             {

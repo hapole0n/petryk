@@ -1,0 +1,22 @@
+<Project>
+  <!-- Copies libvosk next to a program. The targets file inside the Vosk package picks the library of the machine that builds;
+       this one picks the platform the program is built for, so a Windows build made on Linux gets the Windows DLLs. The
+       managed wrapper of the package is not used: it passes strings as ANSI, which breaks Cyrillic (Speech/Native.cs calls
+       libvosk directly). -->
+  <ItemGroup>
+    <PackageReference Include="Vosk" ExcludeAssets="all" GeneratePathProperty="true" />
+  </ItemGroup>
+  <Target Name="AddVoskLibraries" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolvePackageAssets">
+    <PropertyGroup>
+      <_VoskRid>$(RuntimeIdentifier)</_VoskRid>
+      <_VoskRid Condition="'$(_VoskRid)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">win-x64</_VoskRid>
+      <_VoskRid Condition="'$(_VoskRid)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">linux-x64</_VoskRid>
+      <_VoskRid Condition="'$(_VoskRid)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">osx-universal</_VoskRid>
+      <_VoskRid Condition="$(_VoskRid.StartsWith('osx-'))">osx-universal</_VoskRid>
+    </PropertyGroup>
+    <ItemGroup>
+      <_VoskLibrary Include="$(PkgVosk)/build/lib/$(_VoskRid)/*.*" />
+      <None Include="@(_VoskLibrary)" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

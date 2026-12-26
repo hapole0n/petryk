@@ -3,6 +3,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:Petryk.UI"
+        xmlns:core="clr-namespace:Petryk.UI;assembly=Petryk.Core"
         Title="Claude usage" Width="340" SizeToContent="Height"
         WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" ShowActivated="True"
         Background="#1B2433" Foreground="White" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14"
@@ -63,7 +64,10 @@
             </Setter>
         </Style>
 
-        <DataTemplate DataType="{x:Type ui:PopupRow}">
+        <ui:StarWidth x:Key="LeftWidth" />
+        <ui:StarWidth x:Key="UsedWidth" Rest="True" />
+
+        <DataTemplate DataType="{x:Type core:PopupRow}">
             <Grid Margin="0,0,0,16">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition />
@@ -96,8 +100,8 @@
                 </TextBlock>
                 <Grid Grid.Row="2" Grid.ColumnSpan="2" Height="6" Margin="0,2,0,8">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="{Binding Fill}" />
-                        <ColumnDefinition Width="{Binding Rest}" />
+                        <ColumnDefinition Width="{Binding LeftPct, Converter={StaticResource LeftWidth}}" />
+                        <ColumnDefinition Width="{Binding LeftPct, Converter={StaticResource UsedWidth}}" />
                     </Grid.ColumnDefinitions>
                     <Border Grid.ColumnSpan="2" CornerRadius="3" Background="#29FFFFFF" />
                     <Border CornerRadius="3">

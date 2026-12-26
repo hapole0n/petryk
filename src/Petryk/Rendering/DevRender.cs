@@ -123,7 +123,7 @@ internal static class DevRender
             {
                 int dx = x0 + x, dy = y0 + y;
                 if ((uint)dx < (uint)dstW && (uint)dy < (uint)dstH)
-                    dst[dy * dstW + dx] = WidgetRenderer.Over(src[y * frame.Width + x], dst[dy * dstW + dx]);
+                    dst[dy * dstW + dx] = PixelBlit.Over(src[y * frame.Width + x], dst[dy * dstW + dx]);
             }
         }
     }
@@ -203,7 +203,7 @@ internal static class DevRender
             {
                 int dx = x0 + x, dy = y0 + y;
                 if ((uint)dx < (uint)dstW && (uint)dy < (uint)dstH)
-                    dst[dy * dstW + dx] = WidgetRenderer.Over(px[y * w + x], dst[dy * dstW + dx]);
+                    dst[dy * dstW + dx] = PixelBlit.Over(px[y * w + x], dst[dy * dstW + dx]);
             }
         }
     }

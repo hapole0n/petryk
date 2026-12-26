@@ -6,19 +6,15 @@ namespace Petryk.Tap.Tests;
 public sealed record RunResult(byte[] Stdout, byte[] Stderr, int ExitCode);
 
 /// <summary>
-/// A scratch folder used as LOCALAPPDATA for the published tap, so tests never touch the real
-/// %LOCALAPPDATA%\Petryk. It lives under artifacts\test-tmp in the repository (nothing is ever deleted
-/// outside the project) and is deleted on dispose.
+/// A scratch folder used as LOCALAPPDATA for the tap, so the tests never touch the real data folder. It lies next to the
+/// test assembly and is deleted on dispose. The tap runs as its own process, the way the status line runs it.
 /// </summary>
 public sealed class TapSandbox : IDisposable
 {
-    public const string GitBash = @"C:\Program Files\Git\bin\bash.exe";
-    public const string WindowsPowerShell = @"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe";
+    public static readonly string Bash = OperatingSystem.IsWindows() ? @"C:\Program Files\Git\bin\bash.exe" : "/bin/bash";
+    private static readonly string Tap = Path.Combine(AppContext.BaseDirectory, "petryk-tap.dll");
 
-    static readonly string RepoRoot = FindRepoRoot();
-    public static readonly string TapExe = Path.Combine(RepoRoot, "artifacts", "tap", "petryk-tap.exe");
-
-    public string Root { get; } = Directory.CreateDirectory(Path.Combine(RepoRoot, "artifacts", "test-tmp", "tap-" + Guid.NewGuid().ToString("N"))).FullName;
+    public string Root { get; } = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "test-tmp", "tap-" + Guid.NewGuid().ToString("N"))).FullName;
     public string DataDir => Path.Combine(Root, "Petryk");
     public string CachePath => Path.Combine(DataDir, "statusline_rate_limits.json");
     public string WrapConfigPath => Path.Combine(DataDir, "statusline_tap.json");
@@ -26,28 +22,26 @@ public sealed class TapSandbox : IDisposable
     /// <summary>Environment overrides for every process started here; null removes the variable.</summary>
     public Dictionary<string, string?> Env { get; }
 
-    public TapSandbox()
+    public TapSandbox() => Env = new() { ["LOCALAPPDATA"] = Root, ["PETRYK_TAP_OUT"] = null };
+
+    public void WriteCache(string text)
     {
-        Assert.True(File.Exists(TapExe), $"Published tap not found: {TapExe}. Publish it first (see the test .csproj).");
-        string srcDir = Path.Combine(RepoRoot, "src", "Petryk.Tap");
-        DateTime newestSource = Directory.GetFiles(srcDir, "*.cs").Append(Path.Combine(srcDir, "Petryk.Tap.csproj"))
-            .Max(File.GetLastWriteTimeUtc);
-        Assert.True(File.GetLastWriteTimeUtc(TapExe) >= newestSource, $"Published tap is older than its sources; publish it again: {TapExe}");
-        Env = new() { ["LOCALAPPDATA"] = Root, ["PETRYK_TAP_OUT"] = null };
+        Directory.CreateDirectory(DataDir);
+        File.WriteAllText(CachePath, text);
     }
 
-    public void WriteWrapConfig(string command, string shell = GitBash)
+    public void WriteWrapConfig(string command, string? shell = null)
     {
         Directory.CreateDirectory(DataDir);
         using var file = File.Create(WrapConfigPath);
         using var w = new Utf8JsonWriter(file);
         w.WriteStartObject();
         w.WriteString("wrap", command);
-        w.WriteString("shell", shell);
+        w.WriteString("shell", shell ?? Bash);
         w.WriteEndObject();
     }
 
-    public RunResult RunTap(byte[] stdin) => Run(TapExe, [], stdin);
+    public RunResult RunTap(byte[] stdin) => Run("dotnet", [Tap], stdin);
 
     public RunResult Run(string exe, IEnumerable<string> args, byte[] stdin)
     {
@@ -93,15 +87,5 @@ public sealed class TapSandbox : IDisposable
     public void Dispose()
     {
         try { Directory.Delete(Root, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-    }
-
-    static string FindRepoRoot()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "src", "Petryk.Tap", "Petryk.Tap.csproj")))
-                return dir.FullName;
-        }
-        throw new DirectoryNotFoundException("Repository root (with src/Petryk.Tap) not found above " + AppContext.BaseDirectory);
     }
 }

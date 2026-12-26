@@ -34,7 +34,7 @@ public sealed class WidgetTooltip
         };
         _window.SourceInitialized += (_, _) => UiNative.AddExStyle(new WindowInteropHelper(_window).Handle,
             UiNative.WS_EX_NOACTIVATE | UiNative.WS_EX_TOOLWINDOW | UiNative.WS_EX_TRANSPARENT);
-        _window.SizeChanged += (_, _) => Placement.MoveAbove(_window, _anchor);
+        _window.SizeChanged += (_, _) => PopupMover.MoveAbove(_window, _anchor);
     }
 
     internal nint Handle => new WindowInteropHelper(_window).Handle;
@@ -48,7 +48,7 @@ public sealed class WidgetTooltip
         _text.Text = text;
         new WindowInteropHelper(_window).EnsureHandle();
         _window.UpdateLayout();
-        Placement.MoveAbove(_window, _anchor);
+        PopupMover.MoveAbove(_window, _anchor);
         if (!_window.IsVisible)
             _window.Show();
     }

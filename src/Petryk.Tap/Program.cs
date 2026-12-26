@@ -1,4 +1,4 @@
-// petryk-tap: the statusLine command Claude Code runs.
+// petryk-tap: the statusLine command Claude Code runs (source A).
 // 1. Reads the statusline JSON from stdin.
 // 2. If %LOCALAPPDATA%\Petryk\statusline_tap.json names an original command, runs it through the
 //    shell saved at install time (if that shell is gone: the one Claude Code would pick now), with the same
