@@ -23,7 +23,7 @@ $uninstall = Join-Path $scriptsDir 'uninstall.ps1'
 $testName = 'Petryk-InstallTest'
 $refusedName = "$testName|refused" # '|' is not allowed in a task name: Register-ScheduledTask fails
 # Wildcard names that match only the test task, so even a missing check could not reach another task.
-$wildNames = 'Petryk-InstallTes?', 'Petryk-InstallTest*', '[C]laudePetryk-InstallTest'
+$wildNames = 'Petryk-InstallTes?', 'Petryk-InstallTest*', '[P]etryk-InstallTest'
 $appArtifact = Join-Path $repo 'artifacts\app\Petryk.exe'
 $tapArtifact = Join-Path $repo 'artifacts\tap\petryk-tap.exe'
 foreach ($file in $appArtifact, $tapArtifact) {
@@ -148,7 +148,7 @@ function Assert-NothingInstalled {
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $sbData 'install.json'))) 'no install record'
 }
 
-# The task as Task Scheduler stored it (Export-ScheduledTask): what docs/recon/misc.md 4 asks for.
+# The task as Task Scheduler stored it (Export-ScheduledTask): the settings that install-common.ps1 asks for.
 function Assert-TestTask {
     $xml = [xml](Export-ScheduledTask -TaskName $testName -TaskPath '\')
     $ns = @{ t = 'http://schemas.microsoft.com/windows/2004/02/mit/task' }

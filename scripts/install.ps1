@@ -3,10 +3,10 @@
 Builds Petryk and installs it for the current user, without admin rights. See docs/INSTALL.md.
 
 .DESCRIPTION
-1. Build through scripts\dotnet.ps1: publishes the tap (NativeAOT) to artifacts\tap, runs the unit tests (unless
-   -SkipTests), publishes the app (self-contained single file) to artifacts\app. -SkipBuild uses what is there.
+1. Build with the dotnet on the PATH: publishes the tap (NativeAOT) to artifacts\tap, runs the unit tests (unless
+   -SkipTests), publishes the app (one exe and the native DLLs next to it) to artifacts\app. -SkipBuild uses what is there.
 2. Stops a running Petryk: asks it to close, then Stop-Process, and waits until it has exited.
-3. Copies Petryk.exe and petryk-tap.exe to %LOCALAPPDATA%\Programs\Petryk (temp name, then replace).
+3. Copies Petryk.exe with its DLLs and petryk-tap.exe to %LOCALAPPDATA%\Programs\Petryk (temp name, then replace).
 4. Checks every required file of the speech models in %LOCALAPPDATA%\Petryk\models against its pinned SHA-256
    (install-common.ps1). A missing or modified required model is downloaded only from its official URL
    (docs/THIRD_PARTY.md); the archive's SHA-256 is checked before it is extracted. Other models are never deleted.
@@ -69,12 +69,11 @@ function Write-Step([string]$Name, [string]$Text) { Write-Host ('{0,-11} {1}' -f
 
 function Invoke-Dotnet([string[]]$Arguments) {
     $ErrorActionPreference = 'Continue' # build output on stderr must not abort; the exit code decides
-    $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-    # The per-user SDK and the NuGet settings live in the real profile folders, also when a test redirected the variables.
+    # The NuGet settings live in the real profile folders, also when a test redirected the variables.
     $saved = $env:LOCALAPPDATA, $env:APPDATA
     $env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
     $env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
-    try { & $powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'dotnet.ps1') @Arguments | Out-Host }
+    try { & dotnet @Arguments | Out-Host }
     finally { $env:LOCALAPPDATA, $env:APPDATA = $saved }
     if ($LASTEXITCODE -ne 0) { throw "dotnet $($Arguments -join ' ') failed (exit $LASTEXITCODE)." }
 }
@@ -86,22 +85,22 @@ if ($SkipBuild) {
     $builds = @(
         , @('publish', (Join-Path $repo 'src\Petryk.Tap'), '-c', 'Release', '-r', 'win-x64', '-o', (Split-Path $tapArtifact))
         if (-not $SkipTests) { , @('test', (Join-Path $repo 'Petryk.slnx')) }
-        # Uncompressed on purpose (no EnableCompressionInSingleFile): docs/ACCEPTANCE.md finding 3 (memory).
-        , @('publish', (Join-Path $repo 'src\Petryk'), '-c', 'Release', '-r', 'win-x64', '--self-contained',
-            '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-o', (Split-Path $appArtifact))
+        # The profile says why the DLLs are not packed into the exe: src\Petryk\Properties\PublishProfiles\win-x64.pubxml.
+        , @('publish', (Join-Path $repo 'src\Petryk'), '-p:PublishProfile=win-x64')
     )
     foreach ($arguments in $builds) {
-        if ($PSCmdlet.ShouldProcess("scripts\dotnet.ps1 $($arguments -join ' ')", 'Run')) { Invoke-Dotnet $arguments }
+        if ($PSCmdlet.ShouldProcess("dotnet $($arguments -join ' ')", 'Run')) { Invoke-Dotnet $arguments }
     }
 }
 foreach ($file in $appArtifact, $tapArtifact) {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf) -and -not $WhatIfPreference) { throw "$file is missing: run without -SkipBuild." }
 }
-# Only the exe is installed, so anything else the publish left next to it (a native DLL or content file that is not
-# bundled) would be missing from the installed app.
-$extra = @(Get-ChildItem -LiteralPath (Split-Path $appArtifact) -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin 'Petryk.exe', 'Petryk.pdb' })
-if ($extra) {
-    throw "$(Split-Path $appArtifact) holds more than Petryk.exe: $($extra.Name -join ', '). The installer copies only the exe. Bundle them into the single file, or delete the folder if they are left over from an older publish, then run without -SkipBuild."
+# The native DLLs lie next to the exe and have to be installed with it.
+$appFiles = @(Get-ChildItem -LiteralPath (Split-Path $appArtifact) -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.exe', '.dll' })
+if ($appFiles -and -not $WhatIfPreference) {
+    foreach ($dll in 'sherpa-onnx-c-api.dll', 'onnxruntime.dll', 'libvosk.dll') {
+        if ($dll -notin $appFiles.Name) { throw "$dll is missing in $(Split-Path $appArtifact): publish again without -SkipBuild." }
+    }
 }
 
 # 2. Stop the running app (before anything is replaced).
@@ -112,7 +111,10 @@ foreach ($process in Get-PetrykProcess $InstallDir -AnyPath:$stopAnyPath) {
 }
 
 # 3. Program files.
-foreach ($pair in @(@($appArtifact, $exe), @($tapArtifact, $tap))) {
+$pairs = @($appFiles | ForEach-Object { , @($_.FullName, (Join-Path $InstallDir $_.Name)) })
+if (-not $appFiles) { $pairs += , @($appArtifact, $exe) } # -DryRun before the first build
+$pairs += , @($tapArtifact, $tap)
+foreach ($pair in $pairs) {
     $source, $target = $pair
     # Left by an earlier run (the old tap was still running); Copy-FileSafely only cleans up when it copies.
     Remove-Item -LiteralPath "$target.old", "$target.new" -Force -ErrorAction SilentlyContinue

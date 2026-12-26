@@ -157,7 +157,7 @@ function Copy-FileSafely([string]$Source, [string]$Destination) {
 
 # --- autostart -------------------------------------------------------------------------------------------------------
 
-# The logon task (docs/recon/misc.md 4): this user only, limited rights, 10 s after logon, also on battery, no 72 h time
+# The logon task: this user only, limited rights, 10 s after logon, also on battery, no 72 h time
 # limit, 3 restarts a minute apart, normal priority (the default 7 is below normal), one instance at a time.
 # Task Scheduler retries only a launch that fails, not an app that crashes later (docs/INSTALL.md, Known limits).
 function Register-PetrykTask([string]$Name, [string]$Exe) {
@@ -211,7 +211,7 @@ function Remove-RunValue([string]$Name) {
 
 # --- speech models -----------------------------------------------------------------------------------------------------
 
-# The models the app loads (src/Petryk/Speech), with the official URLs and SHA-256 from docs/THIRD_PARTY.md.
+# The models the app loads (src/Petryk.Core/Speech), with the official URLs and SHA-256 from docs/THIRD_PARTY.md.
 # Dir: the model's folder (or, for a single file, its folder) under models\; Files: what must be there, relative to Dir,
 # with its SHA-256 in that archive (pinned, so a damaged or half-extracted file is never taken for good); Cache: the folder
 # under %LOCALAPPDATA%\Petryk\downloads\ that keeps the archive. Optional models are checked when present, never
