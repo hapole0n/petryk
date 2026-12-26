@@ -59,7 +59,7 @@ def engines(table: list[dict]) -> None:
     ax.set_xlabel("false alarms per hour, in 1.97 hours of speech, music and noise without the name")
     ax.set_ylabel("calls heard, % of 320")
     ax.legend(loc="lower right", fontsize=8.5)
-    okno(fig, OUT / "engines.png", "engines.csv", "chart", status=[f"{shown} of {len(table)} settings: whole background, no doubles", "synthetic speech, 6.12.2026"])
+    okno(fig, OUT / "engines.png", "engines.csv", "chart", status=[f"{shown} of {len(table)} settings, the rest is in metrics.csv", "synthetic speech, 6.12.2026"])
 
 
 def languages(table: list[dict]) -> None:
