@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  core:
+    name: Core and wake word on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PETRYK_MODELS: ${{ github.workspace }}/models
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Sprite atlas
+        run: |
+          pip install pillow
+          python -m unittest discover -s tools/sprites
+      - uses: actions/cache@v6
+        with:
+          path: models
+          key: models-${{ hashFiles('tools/get-models.sh') }}
+      - name: Speech models, checked with SHA-256
+        run: tools/get-models.sh
+      - name: Tests of the core, with the detector on spoken calls
+        run: dotnet test tests/Petryk.Core.Tests
+      - name: Tests of the status line tap
+        run: dotnet test tests/Petryk.Tap.Tests
+      - name: The detector as a program
+        run: dotnet run --project src/Petryk.Listen -- tests/data/calls.wav
+
+  windows:
+    name: Widget on Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        run: dotnet build Petryk.slnx
+      - name: Tests, with the drawing of WPF
+        run: dotnet test Petryk.slnx --no-build
+      - name: Publish
+        run: |
+          dotnet publish src/Petryk -p:PublishProfile=win-x64
+          dotnet publish src/Petryk.Tap -c Release -r win-x64 -o artifacts/tap
+      - uses: actions/upload-artifact@v7
+        with:
+          name: petryk-win-x64
+          path: artifacts
+          retention-days: 14
