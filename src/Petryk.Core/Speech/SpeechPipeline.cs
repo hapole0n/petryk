@@ -616,6 +616,7 @@ public sealed class SpeechPipeline : IDisposable
     /// VAD and gate reset, position 0.</summary>
     internal void BeginStream()
     {
+        ApplyChanges(); // without the thread nobody else does it: --scores of petryk-listen had no extra spotters
         _main.NewStream();
         foreach (var s in _extra)
             s.NewStream();

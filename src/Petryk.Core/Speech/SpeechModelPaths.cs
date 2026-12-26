@@ -32,7 +32,7 @@ public sealed record SpeechModelPaths(string KwsDir, string KeywordsFile, string
     {
         // A hand-edited settings.json must not point the loader, the beam-10 copy or its clean-up outside models\vosk.
         if (string.IsNullOrWhiteSpace(settings.VoskModel) || settings.VoskModel is "." or ".."
-            || Path.GetFileName(settings.VoskModel) != settings.VoskModel)
+            || settings.VoskModel.AsSpan().IndexOfAny('/', '\\', ':') >= 0) // both separators and drives, on every system
         {
             problem = $"Speech model must be a folder name under models\\vosk: {settings.VoskModel}";
             return null;
