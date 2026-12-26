@@ -13,11 +13,14 @@ namespace Petryk.UI;
 /// </summary>
 public sealed class WidgetMenu
 {
-    private const uint MF_SEPARATOR = 0x800, WM_NULL = 0;
+    private const uint MF_SEPARATOR = 0x800, MF_CHECKED = 0x8, WM_NULL = 0;
     private const uint TPM_RIGHTBUTTON = 0x2, TPM_BOTTOMALIGN = 0x20, TPM_RETURNCMD = 0x100, TPM_WORKAREA = 0x10000;
     private HwndSource? _owner;
 
-    public event Action? RefreshNow, OpenSettings, MicrophoneTest, OpenLogs, Restart, Exit;
+    public event Action? RefreshNow, OpenSettings, MicrophoneTest, OpenLogs, Restart, Exit, ToggleMicrophone;
+
+    /// <summary>Whether the microphone is switched on; null (demo mode) leaves its line out of the menu.</summary>
+    public Func<bool?>? MicrophoneOn { get; init; }
 
     /// <summary>True while the menu is up (<see cref="Show"/> runs a nested message loop until it closes).</summary>
     public bool IsOpen { get; private set; }
@@ -40,9 +43,11 @@ public sealed class WidgetMenu
         var menu = CreatePopupMenu();
         try
         {
-            Action?[] actions = [null, RefreshNow, OpenSettings, MicrophoneTest, OpenLogs, Restart, Exit];
+            Action?[] actions = [null, RefreshNow, OpenSettings, MicrophoneTest, OpenLogs, Restart, Exit, ToggleMicrophone];
             Add(menu, 1, "Refresh now");
             AppendMenuW(menu, MF_SEPARATOR, 0, null);
+            if (MicrophoneOn?.Invoke() is { } on)
+                AppendMenuW(menu, on ? MF_CHECKED : 0, 7, "Microphone on");
             Add(menu, 2, "Settings");
             Add(menu, 3, "Microphone test");
             Add(menu, 4, "Open logs folder");

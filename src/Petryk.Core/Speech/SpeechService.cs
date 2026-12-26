@@ -80,11 +80,18 @@ public sealed class SpeechService : ICalibrationSource, IDisposable
     /// <summary>About 10 times a second while calibrating. Pipeline thread.</summary>
     public event Action<SpeechTelemetry>? Telemetry;
 
-    /// <summary>Loads the models, then starts the source; returns at once.</summary>
-    public void Start() => Post(() =>
+    /// <summary>Loads the models, then starts the source; returns at once. With the microphone switched off it does neither.</summary>
+    public void Start() => Post(() => Listen(Settings.MicrophoneOn));
+
+    /// <summary>The switch in the menu, saved to settings.json (other keys kept). Off: the microphone is released and the models
+    /// leave the memory, so nothing listens until it is switched on again.</summary>
+    public void SetMicrophoneOn(bool on) => Post(() =>
     {
-        if (Load())
-            _source.Start();
+        if (on == Settings.MicrophoneOn)
+            return;
+        Save(s => s.MicrophoneOn = on, "the microphone switch");
+        Settings.MicrophoneOn = on;
+        Listen(on);
     });
 
     /// <summary>Display off: release the microphone; on: take it again (nobody is in front of the computer then).</summary>
@@ -109,7 +116,11 @@ public sealed class SpeechService : ICalibrationSource, IDisposable
             // After a write already under way, never before it: the audio must not stay on disk.
             previous?.Stop().ContinueWith(_ => DebugTriggerRecorder.DeleteLast(_debugPath), TaskScheduler.Default);
         }
-        if (settings.VoskModel != old.VoskModel)
+        if (settings.MicrophoneOn != old.MicrophoneOn)
+            Listen(settings.MicrophoneOn);
+        else if (!settings.MicrophoneOn)
+            return; // nothing runs: the new values are read when the microphone is switched on
+        else if (settings.VoskModel != old.VoskModel)
         {
             Unload(); // first: two pipelines at once would not fit in the 300 MB budget
             if (Load())
@@ -133,16 +144,7 @@ public sealed class SpeechService : ICalibrationSource, IDisposable
         {
             if (s != Volatile.Read(ref _wantSensitivity))
                 return; // a newer value is queued behind this step
-            try
-            {
-                var file = AppSettings.Load(_settingsPath);
-                file.KwsSensitivity = s;
-                file.Save(_settingsPath);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                Log.Warn($"Saving the sensitivity to {_settingsPath} failed: {e.Message}");
-            }
+            Save(file => file.KwsSensitivity = s, "the sensitivity");
             Settings.KwsSensitivity = s;
             _pipeline?.SetSensitivity(s);
         });
@@ -199,6 +201,36 @@ public sealed class SpeechService : ICalibrationSource, IDisposable
         {
             Log.Error("Speech service step failed", e);
         }
+    }
+
+    /// <summary>Changes one key of settings.json; a file that cannot be written is only logged.</summary>
+    private void Save(Action<AppSettings> change, string what)
+    {
+        try
+        {
+            var file = AppSettings.Load(_settingsPath);
+            change(file);
+            file.Save(_settingsPath);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"Saving {what} to {_settingsPath} failed: {e.Message}");
+        }
+    }
+
+    private void Listen(bool on)
+    {
+        if (on)
+        {
+            if (Load())
+                _source.Start();
+            return;
+        }
+        _source.Stop();
+        Unload();
+        Log.Info("Microphone switched off");
+        Volatile.Write(ref _problem, new MicState(null, false, MicProblem.SwitchedOff, null));
+        RaiseMic();
     }
 
     /// <summary>Creates the pipeline for the current settings (1-2 s); false, with the problem shown and logged, when it cannot.</summary>

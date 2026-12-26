@@ -76,10 +76,15 @@ public partial class App : Application
         _popup = new DetailsPopup { RefreshStatusText = () => _refreshStatus ?? "" };
         _popup.RefreshRequested += RefreshNow;
         _tooltip = new WidgetTooltip();
-        _menu = new WidgetMenu();
+        _menu = new WidgetMenu { MicrophoneOn = () => _speech?.Settings.MicrophoneOn };
         _menu.RefreshNow += RefreshNow;
         _menu.OpenSettings += ShowSettings;
         _menu.MicrophoneTest += ShowMicTest;
+        _menu.ToggleMicrophone += () =>
+        {
+            if (_speech is { } speech)
+                speech.SetMicrophoneOn(!speech.Settings.MicrophoneOn);
+        };
         _menu.OpenLogs += () => Shell.OpenFolder(AppPaths.LogsDir);
         _menu.Restart += () => Restart(topLevel: false);
         _menu.Exit += () => Shutdown();

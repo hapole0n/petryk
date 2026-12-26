@@ -16,6 +16,7 @@ public class MicStatusTextTests
     [InlineData(MicProblem.None, true, null, null, "Microphone: listening")]
     [InlineData(MicProblem.None, false, Device, null, "Microphone: " + Device + "," + Nb + "starting…")]
     [InlineData(MicProblem.PausedDisplayOff, false, Device, null, "Microphone: " + Device + "," + Nb + "paused while the display is off")]
+    [InlineData(MicProblem.SwitchedOff, false, null, null, "Microphone: switched off in the menu")]
     [InlineData(MicProblem.AccessDenied, false, Device, null,
         "Microphone: access is off in Windows Settings" + Nb + "›" + Nb + "Privacy" + Nb + "&" + Nb + "security" + Nb + "›" + Nb + "Microphone")]
     [InlineData(MicProblem.NotFound, false, null, null, "Microphone: built-in microphone not found, choose one in Settings")]

@@ -1,6 +1,6 @@
 namespace Petryk.Audio;
 
-public enum MicProblem { None, NotFound, AccessDenied, DeviceLost, ModelsMissing, PausedDisplayOff, Error }
+public enum MicProblem { None, NotFound, AccessDenied, DeviceLost, ModelsMissing, PausedDisplayOff, SwitchedOff, Error }
 
 /// <summary>What the microphone does now. Problem None and not listening = not started yet.</summary>
 public sealed record MicState(string? DeviceName, bool Listening, MicProblem Problem, string? Detail);

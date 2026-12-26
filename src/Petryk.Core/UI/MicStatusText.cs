@@ -22,6 +22,7 @@ public static class MicStatusText
             MicProblem.None when state.Listening => On("listening"),
             MicProblem.None => On("starting…"),
             MicProblem.PausedDisplayOff => On("paused while the display is off"),
+            MicProblem.SwitchedOff => "switched off in the menu",
             MicProblem.AccessDenied => "access is off in Windows " + SettingsPath,
             MicProblem.NotFound => "built-in microphone not found, choose one in Settings",
             MicProblem.DeviceLost => device is null ? "device lost, reconnecting" : $"{device} lost,\u00A0reconnecting",
@@ -34,6 +35,7 @@ public static class MicStatusText
     public static string? TooltipHint(MicState state) => state.Problem switch
     {
         MicProblem.None or MicProblem.PausedDisplayOff => null,
+        MicProblem.SwitchedOff => "Microphone switched off in the menu",
         MicProblem.AccessDenied => "Microphone blocked in Windows privacy settings",
         MicProblem.NotFound => "Built-in microphone not found, choose one in Settings",
         MicProblem.DeviceLost => "Microphone lost, reconnecting",

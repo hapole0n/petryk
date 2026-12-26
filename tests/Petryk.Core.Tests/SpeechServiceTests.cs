@@ -115,6 +115,58 @@ public class SpeechServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_microphone_that_was_switched_off_stays_off_after_a_restart()
+    {
+        using var speech = Create(new AppSettings { MicrophoneOn = false });
+        speech.Start();
+        speech.Apply(new AppSettings { MicrophoneOn = false, VoskModel = "other", MicrophoneDeviceId = "usb", KwsSensitivity = 7 });
+        await speech.WhenIdle();
+        Assert.Equal((0, 0), (_source.Starts, _source.Restarts));
+        Assert.Equal((MicProblem.SwitchedOff, false), (speech.Mic.Problem, speech.Mic.Listening)); // and no word about missing models
+    }
+
+    [Fact]
+    public async Task The_switch_releases_the_microphone_and_is_saved_with_the_other_keys_kept()
+    {
+        new AppSettings { KwsSensitivity = 8, MicrophoneDeviceId = "mic" }.Save(SettingsPath);
+        using var speech = Create(AppSettings.Load(SettingsPath));
+        speech.SetMicrophoneOn(false);
+        await speech.WhenIdle();
+        Assert.Equal((0, 1), (_source.Starts, _source.Stops));
+        Assert.Equal(MicProblem.SwitchedOff, speech.Mic.Problem);
+        var saved = AppSettings.Load(SettingsPath);
+        Assert.Equal((false, 8, "mic"), (saved.MicrophoneOn, saved.KwsSensitivity, saved.MicrophoneDeviceId));
+
+        speech.SetMicrophoneOn(false); // a second time: nothing to do
+        await speech.WhenIdle();
+        Assert.Equal(1, _source.Stops);
+
+        speech.SetMicrophoneOn(true);
+        await speech.WhenIdle();
+        Assert.True(AppSettings.Load(SettingsPath).MicrophoneOn);
+        Assert.Equal(MicProblem.ModelsMissing, speech.Mic.Problem); // it tried to listen: the models folder of this test is empty
+    }
+
+    [ModelsFact]
+    public async Task With_the_real_models_the_switch_starts_and_stops_listening()
+    {
+        using var speech = new SpeechService(new AppSettings { VoskModel = SpeechModelPaths.NoVosk }, _source, SettingsPath, AppPaths.ModelsDir, _clock, DebugPath);
+        speech.Start();
+        await speech.WhenIdle();
+        _source.Raise(new MicState("Microphone Array", true, MicProblem.None, null));
+        Assert.Equal((1, true), (_source.Starts, speech.Mic.Listening));
+
+        speech.SetMicrophoneOn(false);
+        await speech.WhenIdle();
+        _source.Deliver(new float[1600]); // a last block on its way: nobody takes it
+        Assert.Equal((1, MicProblem.SwitchedOff, false), (_source.Stops, speech.Mic.Problem, speech.Mic.Listening));
+
+        speech.SetMicrophoneOn(true);
+        await speech.WhenIdle();
+        Assert.Equal((2, true), (_source.Starts, speech.Mic.Listening));
+    }
+
+    [Fact]
     public async Task With_the_debug_option_off_no_recording_stays_on_disk()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(DebugPath)!);

@@ -8,6 +8,9 @@ public sealed class AppSettings
 {
     private int _kwsSensitivity = 5;
 
+    /// <summary>The switch in the menu. Off: the microphone is closed and the speech models are not in memory, also after a restart.</summary>
+    public bool MicrophoneOn { get; set; } = true;
+
     /// <summary>MMDevice ID of the capture device; null = auto-detect the built-in microphone.</summary>
     public string? MicrophoneDeviceId { get; set; }
 
