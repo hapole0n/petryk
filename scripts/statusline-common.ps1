@@ -7,7 +7,7 @@ $script:Utf8Strict = New-Object Text.UTF8Encoding($false, $true)
 $script:JsonToken = [regex]'\G(?:"(?:[^"\\\x00-\x1F]|\\(?:["\\/bfnrt]|u[0-9A-Fa-f]{4}))*"|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|true|false|null)'
 $script:JsonSpace = [regex]'\G[ \t\r\n]*'
 
-function Get-ClaudePetrykDataDir { Join-Path $env:LOCALAPPDATA 'ClaudePetryk' }
+function Get-PetrykDataDir { Join-Path $env:LOCALAPPDATA 'Petryk' }
 
 function Skip-JsonSpace { $script:jPos += $script:JsonSpace.Match($script:jText, $script:jPos).Length }
 
@@ -130,9 +130,9 @@ function Assert-SettingsUnchanged($settings) {
     }
 }
 
-# Copies the bytes to %LOCALAPPDATA%\ClaudePetryk\backups\settings.json.<yyyyMMdd-HHmmss>.bak; never overwrites one.
+# Copies the bytes to %LOCALAPPDATA%\Petryk\backups\settings.json.<yyyyMMdd-HHmmss>.bak; never overwrites one.
 function New-SettingsBackup([byte[]]$bytes) {
-    $dir = Join-Path (Get-ClaudePetrykDataDir) 'backups'
+    $dir = Join-Path (Get-PetrykDataDir) 'backups'
     [void](New-Item -ItemType Directory -Force -Path $dir)
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     $path = Join-Path $dir "settings.json.$stamp.bak"
@@ -145,7 +145,7 @@ function New-SettingsBackup([byte[]]$bytes) {
 # Temp file in the same folder + File.Replace, so readers see the old or the new file, never a mix.
 # On failure the caller calls Undo-SettingsWrite.
 function Write-SettingsAtomic([string]$path, [byte[]]$bytes) {
-    $tmp = "$path.claudepetryk.tmp"
+    $tmp = "$path.petryk.tmp"
     [IO.File]::WriteAllBytes($tmp, $bytes)
     try { [IO.File]::Replace($tmp, $path, [NullString]::Value) }
     finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force } }

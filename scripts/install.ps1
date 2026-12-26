@@ -1,13 +1,13 @@
 <#
 .SYNOPSIS
-Builds ClaudePetryk and installs it for the current user, without admin rights. See docs/INSTALL.md.
+Builds Petryk and installs it for the current user, without admin rights. See docs/INSTALL.md.
 
 .DESCRIPTION
 1. Build through scripts\dotnet.ps1: publishes the tap (NativeAOT) to artifacts\tap, runs the unit tests (unless
    -SkipTests), publishes the app (self-contained single file) to artifacts\app. -SkipBuild uses what is there.
-2. Stops a running ClaudePetryk: asks it to close, then Stop-Process, and waits until it has exited.
-3. Copies ClaudePetryk.exe and claudepetryk-tap.exe to %LOCALAPPDATA%\Programs\ClaudePetryk (temp name, then replace).
-4. Checks every required file of the speech models in %LOCALAPPDATA%\ClaudePetryk\models against its pinned SHA-256
+2. Stops a running Petryk: asks it to close, then Stop-Process, and waits until it has exited.
+3. Copies Petryk.exe and petryk-tap.exe to %LOCALAPPDATA%\Programs\Petryk (temp name, then replace).
+4. Checks every required file of the speech models in %LOCALAPPDATA%\Petryk\models against its pinned SHA-256
    (install-common.ps1). A missing or modified required model is downloaded only from its official URL
    (docs/THIRD_PARTY.md); the archive's SHA-256 is checked before it is extracted. Other models are never deleted.
 5. Autostart: a Task Scheduler logon task for this user; if Windows refuses it, the HKCU Run value instead. Autostart
@@ -15,7 +15,7 @@ Builds ClaudePetryk and installs it for the current user, without admin rights. 
 6. Start menu shortcut.
 7. Status line tap: only reported (installed by Phase 1); with -InstallStatuslineTap it is set up when missing.
 8. Starts the app (unless -NoStart) and checks that it keeps running.
-9. Writes %LOCALAPPDATA%\ClaudePetryk\install.json. Exit code 2 when the app did not keep running.
+9. Writes %LOCALAPPDATA%\Petryk\install.json. Exit code 2 when the app did not keep running.
 Running it again updates the install in place.
 
 .EXAMPLE
@@ -27,16 +27,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1 -DryRun
 param(
     # Same as -WhatIf: show the plan, change nothing.
     [switch]$DryRun,
-    # Install artifacts\app\ClaudePetryk.exe and artifacts\tap\claudepetryk-tap.exe as they are.
+    # Install artifacts\app\Petryk.exe and artifacts\tap\petryk-tap.exe as they are.
     [switch]$SkipBuild,
     [switch]$SkipTests,
     [switch]$NoStart,
     # Point Claude Code's statusLine at the installed tap if it is not set up yet (install-statusline-tap.ps1).
     [switch]$InstallStatuslineTap,
-    # Test only: another install folder (then only ClaudePetryk processes running from it are stopped).
+    # Test only: another install folder (then only Petryk processes running from it are stopped).
     [string]$InstallDir,
     # Test only: name of the scheduled task and of the HKCU Run value. No wildcards: the task cmdlets would expand them.
-    [ValidatePattern('^[^*?\[\]]+$')][string]$TaskName = 'ClaudePetryk',
+    [ValidatePattern('^[^*?\[\]]+$')][string]$TaskName = 'Petryk',
     # Test only: another shortcut path.
     [string]$ShortcutPath,
     # Test only: no autostart.
@@ -50,15 +50,15 @@ if ($DryRun) { $WhatIfPreference = $true }
 . (Join-Path $PSScriptRoot 'install-common.ps1')
 
 $repo = Split-Path $PSScriptRoot
-$appArtifact = Join-Path $repo 'artifacts\app\ClaudePetryk.exe'
-$tapArtifact = Join-Path $repo 'artifacts\tap\claudepetryk-tap.exe'
+$appArtifact = Join-Path $repo 'artifacts\app\Petryk.exe'
+$tapArtifact = Join-Path $repo 'artifacts\tap\petryk-tap.exe'
 # Installing the real app: stop every instance, since the single-instance mutex would make the new one exit at once.
 $stopAnyPath = -not $InstallDir
 if (-not $InstallDir) { $InstallDir = Get-DefaultInstallDir }
 if (-not $ShortcutPath) { $ShortcutPath = Get-DefaultShortcutPath }
 $InstallDir = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\')
-$exe = Join-Path $InstallDir 'ClaudePetryk.exe'
-$tap = Join-Path $InstallDir 'claudepetryk-tap.exe'
+$exe = Join-Path $InstallDir 'Petryk.exe'
+$tap = Join-Path $InstallDir 'petryk-tap.exe'
 $dataDir = Get-DataDir
 # install-statusline-tap.ps1 edits the real ~/.claude/settings.json: never point it at a test install that goes away.
 if ($InstallStatuslineTap -and ((Get-UserFolder LOCALAPPDATA) -ne [Environment]::GetFolderPath('LocalApplicationData') -or $InstallDir -ne (Get-DefaultInstallDir))) {
@@ -84,10 +84,10 @@ if ($SkipBuild) {
     Write-Step 'build' 'skipped (-SkipBuild)'
 } else {
     $builds = @(
-        , @('publish', (Join-Path $repo 'src\ClaudePetryk.Tap'), '-c', 'Release', '-r', 'win-x64', '-o', (Split-Path $tapArtifact))
-        if (-not $SkipTests) { , @('test', (Join-Path $repo 'ClaudePetryk.slnx')) }
+        , @('publish', (Join-Path $repo 'src\Petryk.Tap'), '-c', 'Release', '-r', 'win-x64', '-o', (Split-Path $tapArtifact))
+        if (-not $SkipTests) { , @('test', (Join-Path $repo 'Petryk.slnx')) }
         # Uncompressed on purpose (no EnableCompressionInSingleFile): docs/ACCEPTANCE.md finding 3 (memory).
-        , @('publish', (Join-Path $repo 'src\ClaudePetryk'), '-c', 'Release', '-r', 'win-x64', '--self-contained',
+        , @('publish', (Join-Path $repo 'src\Petryk'), '-c', 'Release', '-r', 'win-x64', '--self-contained',
             '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-o', (Split-Path $appArtifact))
     )
     foreach ($arguments in $builds) {
@@ -99,15 +99,15 @@ foreach ($file in $appArtifact, $tapArtifact) {
 }
 # Only the exe is installed, so anything else the publish left next to it (a native DLL or content file that is not
 # bundled) would be missing from the installed app.
-$extra = @(Get-ChildItem -LiteralPath (Split-Path $appArtifact) -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin 'ClaudePetryk.exe', 'ClaudePetryk.pdb' })
+$extra = @(Get-ChildItem -LiteralPath (Split-Path $appArtifact) -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin 'Petryk.exe', 'Petryk.pdb' })
 if ($extra) {
-    throw "$(Split-Path $appArtifact) holds more than ClaudePetryk.exe: $($extra.Name -join ', '). The installer copies only the exe. Bundle them into the single file, or delete the folder if they are left over from an older publish, then run without -SkipBuild."
+    throw "$(Split-Path $appArtifact) holds more than Petryk.exe: $($extra.Name -join ', '). The installer copies only the exe. Bundle them into the single file, or delete the folder if they are left over from an older publish, then run without -SkipBuild."
 }
 
 # 2. Stop the running app (before anything is replaced).
-foreach ($process in Get-ClaudePetrykProcess $InstallDir -AnyPath:$stopAnyPath) {
-    if ($PSCmdlet.ShouldProcess("PID $($process.Id) $($process.Path)", 'Stop ClaudePetryk')) {
-        Write-Step 'stop' "PID $($process.Id) $($process.Path): $(Stop-ClaudePetrykProcess $process)"
+foreach ($process in Get-PetrykProcess $InstallDir -AnyPath:$stopAnyPath) {
+    if ($PSCmdlet.ShouldProcess("PID $($process.Id) $($process.Path)", 'Stop Petryk')) {
+        Write-Step 'stop' "PID $($process.Id) $($process.Path): $(Stop-PetrykProcess $process)"
     }
 }
 
@@ -159,9 +159,9 @@ $autostartOff = $false
 if ($NoAutostart) {
     Write-Step 'autostart' 'skipped (-NoAutostart)'
 } elseif ($PSCmdlet.ShouldProcess($TaskName, "Register the logon task for $user (the HKCU Run value if Task Scheduler refuses)")) {
-    $autostartOff = "$((Get-ClaudePetrykTask $TaskName).State)" -eq 'Disabled' -or (Test-RunValueDisabled $TaskName)
+    $autostartOff = "$((Get-PetrykTask $TaskName).State)" -eq 'Disabled' -or (Test-RunValueDisabled $TaskName)
     try {
-        Register-ClaudePetrykTask $TaskName $exe
+        Register-PetrykTask $TaskName $exe
         $autostart = 'task'
     } catch {
         Write-Warning "Task Scheduler refused the logon task: $($_.Exception.Message) Using the HKCU Run key instead."
@@ -224,19 +224,19 @@ $started = $false
 $startFailed = $false
 if ($NoStart) {
     Write-Step 'start' 'skipped (-NoStart)'
-} elseif ($PSCmdlet.ShouldProcess($exe, 'Start ClaudePetryk')) {
+} elseif ($PSCmdlet.ShouldProcess($exe, 'Start Petryk')) {
     if ($autostart -eq 'task' -and -not $autostartOff) { Start-ScheduledTask -TaskName $TaskName -TaskPath '\' } else { Start-Process -FilePath $exe -WorkingDirectory $InstallDir }
     $running = @()
-    for ($deadline = (Get-Date).AddSeconds(20); -not $running -and (Get-Date) -lt $deadline; ) { Start-Sleep -Milliseconds 500; $running = Get-ClaudePetrykProcess $InstallDir }
+    for ($deadline = (Get-Date).AddSeconds(20); -not $running -and (Get-Date) -lt $deadline; ) { Start-Sleep -Milliseconds 500; $running = Get-PetrykProcess $InstallDir }
     # A second instance exits within a second (single-instance mutex), so look again a little later.
-    if ($running) { Start-Sleep -Seconds 3; $running = Get-ClaudePetrykProcess $InstallDir }
+    if ($running) { Start-Sleep -Seconds 3; $running = Get-PetrykProcess $InstallDir }
     if ($running) {
         $started = $true
         Write-Step 'start' "running, PID $($running[0].Id)"
     } else {
         $startFailed = $true
-        $others = @(Get-ClaudePetrykProcess $InstallDir -AnyPath | ForEach-Object { "PID $($_.Id) $($_.Path)" })
-        Write-Warning ("ClaudePetryk did not keep running. " + $(if ($others) { "Another instance holds the single-instance lock: $($others -join ', ')." } else { "See $dataDir\logs." }))
+        $others = @(Get-PetrykProcess $InstallDir -AnyPath | ForEach-Object { "PID $($_.Id) $($_.Path)" })
+        Write-Warning ("Petryk did not keep running. " + $(if ($others) { "Another instance holds the single-instance lock: $($others -join ', ')." } else { "See $dataDir\logs." }))
     }
 }
 

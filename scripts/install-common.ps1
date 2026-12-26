@@ -8,21 +8,21 @@ $script:StartupApprovedKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Ex
 # --- locations -------------------------------------------------------------------------------------------------------
 
 # %LOCALAPPDATA% or %APPDATA%, but only when it is the known folder the app itself uses (AppPaths: Environment.GetFolderPath),
-# or a folder inside the test root that tests\Test-InstallScripts.ps1 declares in %CLAUDEPETRYK_TEST_ROOT%. Any other value
+# or a folder inside the test root that tests\Test-InstallScripts.ps1 declares in %PETRYK_TEST_ROOT%. Any other value
 # would move every path, and every delete, somewhere unexpected.
 function Get-UserFolder([string]$Name) {
     $value = [string][Environment]::GetEnvironmentVariable($Name)
     $known = [Environment]::GetFolderPath(@{ LOCALAPPDATA = 'LocalApplicationData'; APPDATA = 'ApplicationData' }[$Name])
     $full = try { [IO.Path]::GetFullPath($value).TrimEnd('\') } catch { '' }
-    $testRoot = $env:CLAUDEPETRYK_TEST_ROOT
+    $testRoot = $env:PETRYK_TEST_ROOT
     if ($full -and ($full -eq $known -or ($testRoot -and $full.StartsWith("$($testRoot.TrimEnd('\'))\", [StringComparison]::OrdinalIgnoreCase)))) { return $full }
     throw "%$Name% is '$value', not the known folder $known."
 }
-function Get-DefaultInstallDir { Join-Path (Get-UserFolder LOCALAPPDATA) 'Programs\ClaudePetryk' }
-function Get-DataDir { Join-Path (Get-UserFolder LOCALAPPDATA) 'ClaudePetryk' }
-function Get-SettingsDir { Join-Path (Get-UserFolder APPDATA) 'ClaudePetryk' }
+function Get-DefaultInstallDir { Join-Path (Get-UserFolder LOCALAPPDATA) 'Programs\Petryk' }
+function Get-DataDir { Join-Path (Get-UserFolder LOCALAPPDATA) 'Petryk' }
+function Get-SettingsDir { Join-Path (Get-UserFolder APPDATA) 'Petryk' }
 function Get-StartMenuDir { Join-Path (Get-UserFolder APPDATA) 'Microsoft\Windows\Start Menu\Programs' }
-function Get-DefaultShortcutPath { Join-Path (Get-StartMenuDir) 'ClaudePetryk.lnk' }
+function Get-DefaultShortcutPath { Join-Path (Get-StartMenuDir) 'Petryk.lnk' }
 
 function Get-Sha256([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
 
@@ -39,7 +39,7 @@ function Write-TextAtomic([string]$Path, [string]$Text) {
 function Get-RemovableRoots { @((Get-DefaultInstallDir), (Get-DataDir), (Get-SettingsDir)) }
 
 # The hard guard in front of every delete. Returns the full path, or throws unless the path is one of the roots above or
-# inside one, or a ClaudePetryk*.lnk directly in the Start menu Programs folder; and also when the path or any folder
+# inside one, or a Petryk*.lnk directly in the Start menu Programs folder; and also when the path or any folder
 # between it and its root is a junction or symbolic link (a delete through it would land somewhere else).
 function Resolve-RemovablePath([string]$Path) {
     if ([string]::IsNullOrWhiteSpace($Path)) { throw 'Refusing to delete: the path is empty.' }
@@ -50,10 +50,10 @@ function Resolve-RemovablePath([string]$Path) {
     }
     # [IO.Path], not Split-Path: Split-Path fails on "C:" and reads it as the current folder of drive C.
     if (-not $root -and [string]::Equals([IO.Path]::GetDirectoryName($full), (Get-StartMenuDir), [StringComparison]::OrdinalIgnoreCase) -and
-        [IO.Path]::GetFileName($full) -like 'ClaudePetryk*.lnk') {
+        [IO.Path]::GetFileName($full) -like 'Petryk*.lnk') {
         $root = $full
     }
-    if (-not $root) { throw "Refusing to delete $full`: it is not inside $((Get-RemovableRoots) -join ', ') and not a ClaudePetryk*.lnk in $(Get-StartMenuDir)." }
+    if (-not $root) { throw "Refusing to delete $full`: it is not inside $((Get-RemovableRoots) -join ', ') and not a Petryk*.lnk in $(Get-StartMenuDir)." }
     for ($p = $full; $p.Length -ge $root.Length; $p = [IO.Path]::GetDirectoryName($p)) {
         $item = Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
         if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Refusing to delete $full`: $p is a junction or symbolic link." }
@@ -87,7 +87,7 @@ function Remove-ItemNoFollow($Item) {
 $script:NativeSource = @'
 using System;
 using System.Runtime.InteropServices;
-public static class ClaudePetrykInstallNative
+public static class PetrykInstallNative
 {
     private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc proc, IntPtr lParam);
@@ -116,22 +116,22 @@ public static class ClaudePetrykInstallNative
 }
 '@
 
-# ClaudePetryk processes of this Windows session that run $InstallDir\ClaudePetryk.exe, or all of them with -AnyPath.
-function Get-ClaudePetrykProcess([string]$InstallDir, [switch]$AnyPath) {
-    $exe = Join-Path ([IO.Path]::GetFullPath($InstallDir)) 'ClaudePetryk.exe'
+# Petryk processes of this Windows session that run $InstallDir\Petryk.exe, or all of them with -AnyPath.
+function Get-PetrykProcess([string]$InstallDir, [switch]$AnyPath) {
+    $exe = Join-Path ([IO.Path]::GetFullPath($InstallDir)) 'Petryk.exe'
     $session = [Diagnostics.Process]::GetCurrentProcess().SessionId
-    @(Get-Process -Name 'ClaudePetryk' -ErrorAction SilentlyContinue | Where-Object {
+    @(Get-Process -Name 'Petryk' -ErrorAction SilentlyContinue | Where-Object {
         $_.SessionId -eq $session -and ($AnyPath -or [string]::Equals($_.Path, $exe, [StringComparison]::OrdinalIgnoreCase))
     })
 }
 
 # Asks the process to close (see AskToClose) and waits; kills it if it is still there. Returns closed, killed or exited.
-function Stop-ClaudePetrykProcess([Diagnostics.Process]$Process, [int]$GraceSeconds = 10) {
+function Stop-PetrykProcess([Diagnostics.Process]$Process, [int]$GraceSeconds = 10) {
     if ($Process.HasExited) { return 'exited' }
-    if (-not ('ClaudePetrykInstallNative' -as [type])) { Add-Type -TypeDefinition $script:NativeSource }
-    if ([ClaudePetrykInstallNative]::AskToClose($Process.Id) -gt 0 -and $Process.WaitForExit($GraceSeconds * 1000)) { return 'closed' }
+    if (-not ('PetrykInstallNative' -as [type])) { Add-Type -TypeDefinition $script:NativeSource }
+    if ([PetrykInstallNative]::AskToClose($Process.Id) -gt 0 -and $Process.WaitForExit($GraceSeconds * 1000)) { return 'closed' }
     Stop-Process -Id $Process.Id -Force -ErrorAction SilentlyContinue
-    if (-not $Process.WaitForExit(10000)) { throw "ClaudePetryk (PID $($Process.Id)) is still running after Stop-Process." }
+    if (-not $Process.WaitForExit(10000)) { throw "Petryk (PID $($Process.Id)) is still running after Stop-Process." }
     'killed'
 }
 
@@ -160,7 +160,7 @@ function Copy-FileSafely([string]$Source, [string]$Destination) {
 # The logon task (docs/recon/misc.md 4): this user only, limited rights, 10 s after logon, also on battery, no 72 h time
 # limit, 3 restarts a minute apart, normal priority (the default 7 is below normal), one instance at a time.
 # Task Scheduler retries only a launch that fails, not an app that crashes later (docs/INSTALL.md, Known limits).
-function Register-ClaudePetrykTask([string]$Name, [string]$Exe) {
+function Register-PetrykTask([string]$Name, [string]$Exe) {
     $user = "$env:USERDOMAIN\$env:USERNAME"
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
     $trigger.Delay = 'PT10S'
@@ -170,7 +170,7 @@ function Register-ClaudePetrykTask([string]$Name, [string]$Exe) {
     }
     $task = @{
         TaskName = $Name; TaskPath = '\'; Force = $true; Trigger = $trigger
-        Description = 'Starts ClaudePetryk (Claude usage limits in the taskbar) at logon. Created by scripts\install.ps1.'
+        Description = 'Starts Petryk (Claude usage limits in the taskbar) at logon. Created by scripts\install.ps1.'
         Action = New-ScheduledTaskAction -Execute $Exe -WorkingDirectory (Split-Path $Exe)
         Principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
         Settings = New-ScheduledTaskSettingsSet @settings
@@ -178,7 +178,7 @@ function Register-ClaudePetrykTask([string]$Name, [string]$Exe) {
     [void](Register-ScheduledTask @task)
 }
 
-function Get-ClaudePetrykTask([string]$Name) { Get-ScheduledTask -TaskName $Name -TaskPath '\' -ErrorAction SilentlyContinue }
+function Get-PetrykTask([string]$Name) { Get-ScheduledTask -TaskName $Name -TaskPath '\' -ErrorAction SilentlyContinue }
 
 function Get-RunValue([string]$Name) { (Get-ItemProperty -LiteralPath $script:RunKey -Name $Name -ErrorAction SilentlyContinue).$Name }
 function Set-RunValue([string]$Name, [string]$Exe) { [void](New-ItemProperty -LiteralPath $script:RunKey -Name $Name -Value "`"$Exe`"" -PropertyType String -Force) }
@@ -211,10 +211,10 @@ function Remove-RunValue([string]$Name) {
 
 # --- speech models -----------------------------------------------------------------------------------------------------
 
-# The models the app loads (src/ClaudePetryk/Speech), with the official URLs and SHA-256 from docs/THIRD_PARTY.md.
+# The models the app loads (src/Petryk/Speech), with the official URLs and SHA-256 from docs/THIRD_PARTY.md.
 # Dir: the model's folder (or, for a single file, its folder) under models\; Files: what must be there, relative to Dir,
 # with its SHA-256 in that archive (pinned, so a damaged or half-extracted file is never taken for good); Cache: the folder
-# under %LOCALAPPDATA%\ClaudePetryk\downloads\ that keeps the archive. Optional models are checked when present, never
+# under %LOCALAPPDATA%\Petryk\downloads\ that keeps the archive. Optional models are checked when present, never
 # downloaded. Vosk files: what Vosk's model loader reads.
 $script:ModelSpecs = @(
     [pscustomobject]@{

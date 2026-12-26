@@ -1,6 +1,6 @@
 """Synthetic speech for the KWS benchmark corpus.
 
-Piper voices (%LOCALAPPDATA%\\ClaudePetryk\\models\\piper\\*.onnx) and the installed Windows voices
+Piper voices (%LOCALAPPDATA%\\Petryk\\models\\piper\\*.onnx) and the installed Windows voices
 (SAPI5 and OneCore, through winvoice.ps1). Every output is a 16 kHz mono 16-bit PCM WAV,
 resampled with soxr and peak-normalized to -1 dBFS.
 
@@ -34,7 +34,7 @@ import onnxruntime
 import soxr
 from piper import PhonemeType, PiperConfig, PiperVoice, SynthesisConfig
 
-PIPER_DIR = Path(os.environ["LOCALAPPDATA"]) / "ClaudePetryk" / "models" / "piper"
+PIPER_DIR = Path(os.environ["LOCALAPPDATA"]) / "Petryk" / "models" / "piper"
 WINVOICE = ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
             "-File", str(Path(__file__).with_name("winvoice.ps1"))]
 RATE = 16000

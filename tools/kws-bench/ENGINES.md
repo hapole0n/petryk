@@ -9,8 +9,8 @@ Files of this step: `KwsBench/` (harness), `keywords/` (sherpa-onnx keyword file
 
 ## Models
 
-All under `%LOCALAPPDATA%\ClaudePetryk\models\`. URLs, versions, SHA-256 and licences: `docs/THIRD_PARTY.md`.
-Originals stay in `%LOCALAPPDATA%\ClaudePetryk\downloads\<name>\`.
+All under `%LOCALAPPDATA%\Petryk\models\`. URLs, versions, SHA-256 and licences: `docs/THIRD_PARTY.md`.
+Originals stay in `%LOCALAPPDATA%\Petryk\downloads\<name>\`.
 
 | Folder / file | What it is | Size on disk (MiB) |
 |---|---|---|
@@ -36,7 +36,7 @@ RAM picture (see below).
 | `Vosk` | 0.3.38 | only for `libvosk.dll` and its MinGW runtime DLLs; the harness calls libvosk itself (see Vosk below) |
 | `Whisper.net` + `Whisper.net.Runtime` | 1.9.1 | whisper.cpp, CPU build (AVX2, OpenMP); GPU runtimes are not referenced |
 
-Dev venv for the keyword generator: `%LOCALAPPDATA%\ClaudePetryk\venvs\kws-tools` with `sentencepiece` 0.2.3 only.
+Dev venv for the keyword generator: `%LOCALAPPDATA%\Petryk\venvs\kws-tools` with `sentencepiece` 0.2.3 only.
 
 ## Build and run
 
@@ -100,8 +100,8 @@ Keywords file: one keyword per line, model tokens separated by spaces, optional 
 same before loading, because the native side fails without a useful message):
 
 ```
-%LOCALAPPDATA%\ClaudePetryk\venvs\kws-tools\Scripts\python.exe -I -X utf8 keywords\make_keywords.py ^
-    %LOCALAPPDATA%\ClaudePetryk\models\sherpa\sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01 ^
+%LOCALAPPDATA%\Petryk\venvs\kws-tools\Scripts\python.exe -I -X utf8 keywords\make_keywords.py ^
+    %LOCALAPPDATA%\Petryk\models\sherpa\sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01 ^
     keywords\gigaspeech.raw.txt keywords\gigaspeech.txt
 ```
 

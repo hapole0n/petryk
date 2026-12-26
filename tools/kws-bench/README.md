@@ -6,7 +6,7 @@ Tools for the keyword-spotting benchmark. The report goes to `docs/KWS_BENCHMARK
 
 Turns text into a **16 kHz mono 16-bit PCM WAV** (resampled with soxr HQ, peak-normalized to -1 dBFS) using:
 
-- **20 Piper voices** in `%LOCALAPPDATA%\ClaudePetryk\models\piper\`: uk 6 (`ukrainian_tts` has 3 speakers), ru 4, pl 4,
+- **20 Piper voices** in `%LOCALAPPDATA%\Petryk\models\piper\`: uk 6 (`ukrainian_tts` has 3 speakers), ru 4, pl 4,
   en 6 (`libritts_r` has 904 speakers);
 - **8 Windows voices**, found when the script runs: SAPI5 Paulina (pl-PL), David, Zira (en-US) and OneCore Paulina, Adam (pl-PL),
   David, Zira, Mark (en-US), through `winvoice.ps1`. No Windows voice speaks uk or ru, so those come only from Piper.
@@ -18,7 +18,7 @@ python -m venv tools\kws-bench\.venv
 tools\kws-bench\.venv\Scripts\python -m pip install --require-hashes -r tools\kws-bench\requirements-tts.txt
 ```
 
-To install offline from the verified wheels, add `--no-index --find-links %LOCALAPPDATA%\ClaudePetryk\downloads\pypi-tts`.
+To install offline from the verified wheels, add `--no-index --find-links %LOCALAPPDATA%\Petryk\downloads\pypi-tts`.
 The voices come from rhasspy/piper-voices at revision `0e65c26a` (put `.onnx` and `.onnx.json` into `models\piper\`). URLs and
 hashes are in `docs/THIRD_PARTY.md`. `synth.py list` shows which voices it found.
 

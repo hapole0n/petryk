@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Petryk/Petryk.csproj" />
+    <Project Path="src/Petryk.Tap/Petryk.Tap.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Petryk.Tests/Petryk.Tests.csproj" />
+    <Project Path="tests/Petryk.Tap.Tests/Petryk.Tap.Tests.csproj" />
+  </Folder>
+</Solution>

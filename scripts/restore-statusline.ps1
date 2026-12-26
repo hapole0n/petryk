@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Undoes install-statusline-tap.ps1, using %LOCALAPPDATA%\ClaudePetryk\statusline_install.json.
+Undoes install-statusline-tap.ps1, using %LOCALAPPDATA%\Petryk\statusline_install.json.
 
 .DESCRIPTION
 - "insert" install: removes the inserted statusLine block. If the text is still exactly as inserted it is
@@ -21,7 +21,7 @@ $ErrorActionPreference = 'Stop'
 if ($DryRun) { $WhatIfPreference = $true }
 . (Join-Path $PSScriptRoot 'statusline-common.ps1')
 
-$dataDir = Get-ClaudePetrykDataDir
+$dataDir = Get-PetrykDataDir
 $recordPath = Join-Path $dataDir 'statusline_install.json'
 $wrapPath = Join-Path $dataDir 'statusline_tap.json'
 if (-not (Test-Path -LiteralPath $recordPath)) { Write-Host "Nothing to restore: $recordPath not found."; return }

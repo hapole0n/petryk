@@ -1,21 +1,21 @@
 <#
 .SYNOPSIS
-Points Claude Code's statusLine at claudepetryk-tap.exe.
+Points Claude Code's statusLine at petryk-tap.exe.
 
 .DESCRIPTION
-Backs up settings.json to %LOCALAPPDATA%\ClaudePetryk\backups\settings.json.<yyyyMMdd-HHmmss>.bak, then
+Backs up settings.json to %LOCALAPPDATA%\Petryk\backups\settings.json.<yyyyMMdd-HHmmss>.bak, then
 edits it as text so every other byte stays the same:
 - no statusLine key: inserts "statusLine": {"type": "command", "command": "<tap>"} right after the
   top-level '{';
 - statusLine with a command: replaces only that command string, and saves the original command plus the
-  shell Claude Code runs it with to %LOCALAPPDATA%\ClaudePetryk\statusline_tap.json, so the tap runs it
+  shell Claude Code runs it with to %LOCALAPPDATA%\Petryk\statusline_tap.json, so the tap runs it
   and passes its output through unchanged.
 The result is validated; on any failure the original bytes are put back atomically, but only if
 settings.json still holds what this script wrote. What was done is recorded in
-%LOCALAPPDATA%\ClaudePetryk\statusline_install.json for restore-statusline.ps1.
+%LOCALAPPDATA%\Petryk\statusline_install.json for restore-statusline.ps1.
 
 .EXAMPLE
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-statusline-tap.ps1 -TapPath "$env:LOCALAPPDATA\Programs\ClaudePetryk\claudepetryk-tap.exe" -DryRun
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-statusline-tap.ps1 -TapPath "$env:LOCALAPPDATA\Programs\Petryk\petryk-tap.exe" -DryRun
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
@@ -32,7 +32,7 @@ $tapCommand = (Resolve-Path -LiteralPath $TapPath).ProviderPath.Replace('\', '/'
 # Claude Code runs the command through bash -c (or PowerShell): no spaces or shell metacharacters.
 if ($tapCommand -notmatch '^[A-Za-z]:/[\w./-]+$') { throw "The tap path must not contain spaces or shell metacharacters: $tapCommand" }
 
-$dataDir = Get-ClaudePetrykDataDir
+$dataDir = Get-PetrykDataDir
 $recordPath = Join-Path $dataDir 'statusline_install.json'
 $wrapPath = Join-Path $dataDir 'statusline_tap.json'
 if (Test-Path -LiteralPath $recordPath) { throw "Already installed ($recordPath). Run restore-statusline.ps1 first." }
@@ -67,7 +67,7 @@ if ($statusLine.Count -eq 0) {
     if ($command.Count -ne 1 -or $command[0].Value.Kind -ne 'string') { throw 'statusLine has no single string "command"; not touching it.' }
     $token = $command[0].Value
     $original = ConvertFrom-JsonStringToken $token.Text
-    if ($original -match 'claudepetryk-tap') { throw "statusLine already runs the tap: $original" }
+    if ($original -match 'petryk-tap') { throw "statusLine already runs the tap: $original" }
     $shell = Find-StatuslineShell
     $newText = $settings.Text.Substring(0, $token.Start) + '"' + $tapCommand + '"' + $settings.Text.Substring($token.End)
     $record.mode = 'replace'
@@ -87,7 +87,7 @@ $newBytes = ConvertTo-SettingsBytes $newText $settings.Bom
 
 Write-Host "settings: $($settings.Path)"
 Write-Host "plan:     $plan"
-if (-not $PSCmdlet.ShouldProcess($settings.Path, 'Point statusLine at claudepetryk-tap')) { return }
+if (-not $PSCmdlet.ShouldProcess($settings.Path, 'Point statusLine at petryk-tap')) { return }
 
 $record.backup_path = New-SettingsBackup $settings.Bytes
 Write-Host "backup:   $($record.backup_path)"

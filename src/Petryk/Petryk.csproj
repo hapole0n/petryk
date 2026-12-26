@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Petryk</AssemblyName>
+    <RootNamespace>Petryk</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Program.Main runs the console flags before WPF starts; App.xaml's generated Main stays unused. -->
+    <StartupObject>Petryk.Program</StartupObject>
+    <!-- LibraryImport generates unsafe marshalling code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Single-file publish (docs/ARCHITECTURE.md): the managed code is inside the exe, the 11 native DLLs stay next to it.
+         Never IncludeNativeLibrariesForSelfExtract: the host would extract them to %TEMP%\.net, where other local accounts
+         may replace them, and only checks that they exist. No EnableCompressionInSingleFile: it costs 10 to 70 MB more
+         private working set (measured 2026-12-06). -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WPF projects leave System.IO out of implicit usings (it clashes with System.Windows.Shapes.Path). -->
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- WASAPI capture of the built-in microphone (Audio/); brings NAudio.Core. -->
+    <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The hare sprites (tools/sprites/FORMAT.md), read by SpriteAtlas.LoadEmbedded. -->
+    <EmbeddedResource Include="..\..\assets\sprites\atlas.png" LogicalName="Petryk.Sprites.atlas.png" />
+    <EmbeddedResource Include="..\..\assets\sprites\atlas.json" LogicalName="Petryk.Sprites.atlas.json" />
+    <InternalsVisibleTo Include="Petryk.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Wake word (Speech/, docs/KWS_BENCHMARK.md section 4): sherpa-onnx keyword spotter + Silero VAD, and Vosk. -->
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.3" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.win-x64" Version="2.0.3" />
+    <!-- Only for libvosk.dll and its runtime DLLs (copied by the package's build targets): its C# wrapper marshals strings
+         as ANSI, which breaks Cyrillic, so Speech/Native.cs calls libvosk directly. -->
+    <PackageReference Include="Vosk" Version="0.3.38" ExcludeAssets="compile;runtime" />
+    <!-- The 8 keyword spellings of the benchmark, written to the models folder by SpeechModelPaths.Locate. -->
+    <EmbeddedResource Include="..\..\tools\kws-bench\keywords\gigaspeech.txt" LogicalName="Petryk.Speech.keywords.txt" />
+  </ItemGroup>
+
+</Project>

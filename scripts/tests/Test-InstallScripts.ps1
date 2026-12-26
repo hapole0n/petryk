@@ -1,9 +1,9 @@
 # Self-tests for install.ps1 and uninstall.ps1 (no Pester needed). Everything happens in a sandbox: %LOCALAPPDATA% and
-# %APPDATA% point into it (declared in %CLAUDEPETRYK_TEST_ROOT%, see Get-UserFolder), so the install folder, data, models,
-# settings and Start menu are all there, and the scheduled task and the HKCU Run value are named 'ClaudePetryk-InstallTest'.
+# %APPDATA% point into it (declared in %PETRYK_TEST_ROOT%, see Get-UserFolder), so the install folder, data, models,
+# settings and Start menu are all there, and the scheduled task and the HKCU Run value are named 'Petryk-InstallTest'.
 # At the end it checks that the real install, task, Run value, data, models and Claude Code's settings.json did not change,
 # and lists what is left behind (nothing may be).
-# Needs artifacts\app\ClaudePetryk.exe and artifacts\tap\claudepetryk-tap.exe: run scripts\install.ps1 once (it builds
+# Needs artifacts\app\Petryk.exe and artifacts\tap\petryk-tap.exe: run scripts\install.ps1 once (it builds
 # them), or the publish commands in docs/ARCHITECTURE.md.
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\tests\Test-InstallScripts.ps1 [-SandboxRoot <folder>] [-Online]
 param(
@@ -20,12 +20,12 @@ $install = Join-Path $scriptsDir 'install.ps1'
 $uninstall = Join-Path $scriptsDir 'uninstall.ps1'
 . (Join-Path $scriptsDir 'install-common.ps1') # the helpers under test
 
-$testName = 'ClaudePetryk-InstallTest'
+$testName = 'Petryk-InstallTest'
 $refusedName = "$testName|refused" # '|' is not allowed in a task name: Register-ScheduledTask fails
 # Wildcard names that match only the test task, so even a missing check could not reach another task.
-$wildNames = 'ClaudePetryk-InstallTes?', 'ClaudePetryk-InstallTest*', '[C]laudePetryk-InstallTest'
-$appArtifact = Join-Path $repo 'artifacts\app\ClaudePetryk.exe'
-$tapArtifact = Join-Path $repo 'artifacts\tap\claudepetryk-tap.exe'
+$wildNames = 'Petryk-InstallTes?', 'Petryk-InstallTest*', '[C]laudePetryk-InstallTest'
+$appArtifact = Join-Path $repo 'artifacts\app\Petryk.exe'
+$tapArtifact = Join-Path $repo 'artifacts\tap\petryk-tap.exe'
 foreach ($file in $appArtifact, $tapArtifact) {
     if (-not (Test-Path -LiteralPath $file)) { throw "$file is missing: run scripts\install.ps1 once (it builds it), or publish it (docs/ARCHITECTURE.md)." }
 }
@@ -33,7 +33,7 @@ foreach ($file in $appArtifact, $tapArtifact) {
 # --- the real state, compared at the end -------------------------------------------------------------------------------
 $realLocal = $env:LOCALAPPDATA
 $realRoaming = $env:APPDATA
-$realTestRoot = $env:CLAUDEPETRYK_TEST_ROOT
+$realTestRoot = $env:PETRYK_TEST_ROOT
 function Get-PathState([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) { return 'absent' }
     $item = Get-Item -LiteralPath $Path -Force
@@ -42,34 +42,34 @@ function Get-PathState([string]$Path) {
 }
 # The real model files and cached archives the model tests read (size and time; the app writes other files next to them).
 $realModelFiles = @(foreach ($spec in $script:ModelSpecs) {
-    foreach ($file in $spec.Files.Keys) { Join-Path $realLocal "ClaudePetryk\models\$($spec.Dir)\$file" }
-    Join-Path $realLocal "ClaudePetryk\downloads\$($spec.Cache)\$(([uri]$spec.Url).Segments[-1])"
+    foreach ($file in $spec.Files.Keys) { Join-Path $realLocal "Petryk\models\$($spec.Dir)\$file" }
+    Join-Path $realLocal "Petryk\downloads\$($spec.Cache)\$(([uri]$spec.Url).Segments[-1])"
 })
 function Get-RealState {
     [ordered]@{
         "Claude Code's settings.json" = Get-PathState (Join-Path $env:USERPROFILE '.claude\settings.json')
-        'install folder'              = Get-PathState (Join-Path $realLocal 'Programs\ClaudePetryk')
-        'install.json'                = Get-PathState (Join-Path $realLocal 'ClaudePetryk\install.json')
+        'install folder'              = Get-PathState (Join-Path $realLocal 'Programs\Petryk')
+        'install.json'                = Get-PathState (Join-Path $realLocal 'Petryk\install.json')
         'model files and archives'    = ($realModelFiles | ForEach-Object { $i = Get-Item -LiteralPath $_ -Force -ErrorAction SilentlyContinue; if ($i) { "$($i.Length) $($i.LastWriteTimeUtc.Ticks)" } else { 'absent' } }) -join '; '
-        'status line install record'  = Get-PathState (Join-Path $realLocal 'ClaudePetryk\statusline_install.json')
-        'settings folder'             = Get-PathState (Join-Path $realRoaming 'ClaudePetryk')
-        'Start menu shortcut'         = Get-PathState (Join-Path $realRoaming 'Microsoft\Windows\Start Menu\Programs\ClaudePetryk.lnk')
-        'scheduled task'              = if (Get-ClaudePetrykTask 'ClaudePetryk') { Export-ScheduledTask -TaskName 'ClaudePetryk' -TaskPath '\' } else { 'absent' }
-        'Run value'                   = [string](Get-RunValue 'ClaudePetryk')
+        'status line install record'  = Get-PathState (Join-Path $realLocal 'Petryk\statusline_install.json')
+        'settings folder'             = Get-PathState (Join-Path $realRoaming 'Petryk')
+        'Start menu shortcut'         = Get-PathState (Join-Path $realRoaming 'Microsoft\Windows\Start Menu\Programs\Petryk.lnk')
+        'scheduled task'              = if (Get-PetrykTask 'Petryk') { Export-ScheduledTask -TaskName 'Petryk' -TaskPath '\' } else { 'absent' }
+        'Run value'                   = [string](Get-RunValue 'Petryk')
     }
 }
 $realBefore = Get-RealState
-$otherInstances = @(Get-Process -Name 'ClaudePetryk' -ErrorAction SilentlyContinue)
+$otherInstances = @(Get-Process -Name 'Petryk' -ErrorAction SilentlyContinue)
 
 # --- the sandbox -------------------------------------------------------------------------------------------------------
 $root = Join-Path ([IO.Path]::GetFullPath($SandboxRoot)) ('install-' + [guid]::NewGuid().ToString('N'))
 [void](New-Item -ItemType Directory -Force -Path $root)
-$env:CLAUDEPETRYK_TEST_ROOT = $root
+$env:PETRYK_TEST_ROOT = $root
 $env:LOCALAPPDATA = Join-Path $root 'LocalAppData'
 $env:APPDATA = Join-Path $root 'AppData'
 $sbInstall = Get-DefaultInstallDir
-$sbExe = Join-Path $sbInstall 'ClaudePetryk.exe'
-$sbTap = Join-Path $sbInstall 'claudepetryk-tap.exe'
+$sbExe = Join-Path $sbInstall 'Petryk.exe'
+$sbTap = Join-Path $sbInstall 'petryk-tap.exe'
 $sbData = Get-DataDir
 $sbModels = Join-Path $sbData 'models'
 $sbSettings = Get-SettingsDir
@@ -88,7 +88,7 @@ function Remove-Scratch([string]$Path) {
 }
 
 function Stop-SandboxProcesses {
-    foreach ($p in @(Get-Process -Name 'ClaudePetryk' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith("$root\", [StringComparison]::OrdinalIgnoreCase) })) {
+    foreach ($p in @(Get-Process -Name 'Petryk' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith("$root\", [StringComparison]::OrdinalIgnoreCase) })) {
         Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
         [void]$p.WaitForExit(10000)
     }
@@ -97,7 +97,7 @@ function Stop-SandboxProcesses {
 function Reset-Sandbox {
     Stop-SandboxProcesses
     foreach ($name in $testName, $refusedName) {
-        if (Get-ClaudePetrykTask $name) { Unregister-ScheduledTask -TaskName $name -TaskPath '\' -Confirm:$false }
+        if (Get-PetrykTask $name) { Unregister-ScheduledTask -TaskName $name -TaskPath '\' -Confirm:$false }
         [void](Remove-RunValue $name)
     }
     foreach ($name in $wildNames) { [void](Remove-RunValue $name) } # literal names (-LiteralPath): only if a check failed
@@ -143,7 +143,7 @@ function Write-File([string]$Path, [string]$Text = 'x') {
 function Assert-NothingInstalled {
     Assert-True (-not (Test-Path -LiteralPath $sbInstall)) 'no program folder'
     Assert-True (-not (Test-Path -LiteralPath $sbShortcut)) 'no shortcut'
-    Assert-True (-not (Get-ClaudePetrykTask $testName)) 'no scheduled task'
+    Assert-True (-not (Get-PetrykTask $testName)) 'no scheduled task'
     Assert-True (-not (Test-RunEntry $testName)) 'no Run value'
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $sbData 'install.json'))) 'no install record'
 }
@@ -198,7 +198,7 @@ function New-TestSpec([string]$Archive, [string]$Dir) {
     [pscustomobject]@{ Name = 'test'; Optional = $false; Url = "https://example.invalid/$(Split-Path -Leaf $Archive)"; Sha256 = (Get-Sha256 $Archive); Cache = 'test'; Dir = $Dir }
 }
 
-# A WPF app named ClaudePetryk.exe (like the real one: Application with OnExplicitShutdown, no windows). It writes the
+# A WPF app named Petryk.exe (like the real one: Application with OnExplicitShutdown, no windows). It writes the
 # file in args[0] when WPF shuts it down; with "veto" it refuses WM_QUERYENDSESSION.
 $standInSource = @'
 using System;
@@ -229,8 +229,8 @@ try {
 
     Test-Case 'install into the sandbox: files, logon task, shortcut, record; models only reported' {
         $out = Invoke-Install -ModelsReportOnly
-        Assert-Equal (Get-Sha256 $appArtifact) (Get-Sha256 $sbExe) 'ClaudePetryk.exe copied'
-        Assert-Equal (Get-Sha256 $tapArtifact) (Get-Sha256 $sbTap) 'claudepetryk-tap.exe copied'
+        Assert-Equal (Get-Sha256 $appArtifact) (Get-Sha256 $sbExe) 'Petryk.exe copied'
+        Assert-Equal (Get-Sha256 $tapArtifact) (Get-Sha256 $sbTap) 'petryk-tap.exe copied'
         Assert-Equal 2 @(Get-ChildItem -LiteralPath $sbInstall -Force).Count 'nothing else in the program folder (no .new / .old)'
         Assert-TestTask
         Assert-True ($out -match 'autostart: +Task Scheduler task') 'reports the task'
@@ -264,14 +264,14 @@ try {
         [void](Invoke-Install -ModelsReportOnly)
         [void](Disable-ScheduledTask -TaskName $testName -TaskPath '\')
         $out = Invoke-Install -ModelsReportOnly
-        Assert-Equal 'Disabled' "$((Get-ClaudePetrykTask $testName).State)" 'the task stays disabled'
+        Assert-Equal 'Disabled' "$((Get-PetrykTask $testName).State)" 'the task stays disabled'
         Assert-True ($out -match 'stays disabled') 'warns'
         Assert-Equal $false (Read-InstallRecord).autostart.enabled 'record: autostart off'
         Unregister-ScheduledTask -TaskName $testName -TaskPath '\' -Confirm:$false
         Set-RunValue $testName $sbExe
         [void](New-ItemProperty -LiteralPath $script:StartupApprovedKey -Name $testName -PropertyType Binary -Value ([byte[]](3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) -Force)
         [void](Invoke-Install -ModelsReportOnly)
-        Assert-Equal 'Disabled' "$((Get-ClaudePetrykTask $testName).State)" 'the switched-off Run value became a disabled task'
+        Assert-Equal 'Disabled' "$((Get-PetrykTask $testName).State)" 'the switched-off Run value became a disabled task'
         Assert-True (-not (Test-RunEntry $testName)) 'the Run value and its switch are gone'
     }
 
@@ -283,16 +283,16 @@ try {
             $a = $installArgs.Clone(); $a.TaskName = $name
             Assert-Throws { & $install @a -ModelsReportOnly 6>$null 3>$null } "parameter 'TaskName'"
         }
-        Assert-True ((Get-ClaudePetrykTask $testName) -and (Test-Path -LiteralPath $sbExe)) 'the test task and the program are still there'
+        Assert-True ((Get-PetrykTask $testName) -and (Test-Path -LiteralPath $sbExe)) 'the test task and the program are still there'
     }
 
     # A real install-statusline-tap.ps1 run here would edit the real ~/.claude/settings.json.
     Test-Case 'status line: -InstallStatuslineTap is refused for a test install; an installed tap is reported, not touched' {
         Assert-Throws { & $install @installArgs -ModelsReportOnly -NoAutostart -InstallStatuslineTap -DryRun 6>$null 3>$null } 'works only for the real install'
         Assert-NothingInstalled
-        [void](Write-File (Join-Path $sbData 'statusline_install.json') '{"tap_command": "C:/elsewhere/claudepetryk-tap.exe"}')
+        [void](Write-File (Join-Path $sbData 'statusline_install.json') '{"tap_command": "C:/elsewhere/petryk-tap.exe"}')
         $out = Invoke-Install -ModelsReportOnly -NoAutostart
-        Assert-True ($out -match 'statusline: +tap installed \(C:/elsewhere/claudepetryk-tap\.exe\)') 'reported'
+        Assert-True ($out -match 'statusline: +tap installed \(C:/elsewhere/petryk-tap\.exe\)') 'reported'
         Assert-True ($out -match "not this install's tap") 'warns that statusLine runs another tap'
         Assert-Equal 'installed' (Read-InstallRecord).statusline_tap 'record'
     }
@@ -306,13 +306,13 @@ try {
         Assert-True ($out -match 'Cannot read .*statusline_install\.json') 'uninstall warns'
         Assert-True ((Test-Path -LiteralPath $sbTap) -and -not (Test-Path -LiteralPath $sbExe)) 'the tap kept, the rest of the program deleted'
         Assert-True (Test-Path -LiteralPath (Join-Path $sbData 'statusline_install.json')) 'data kept'
-        Assert-True (-not (Get-ClaudePetrykTask $testName) -and -not (Test-Path -LiteralPath $sbShortcut)) 'autostart and shortcut removed'
+        Assert-True (-not (Get-PetrykTask $testName) -and -not (Test-Path -LiteralPath $sbShortcut)) 'autostart and shortcut removed'
     }
 
     Test-Case 'the HKCU Run fallback when Task Scheduler refuses: value written, then removed by uninstall' {
         $out = & $install -SkipBuild -SkipTests -NoStart -InstallDir $sbInstall -TaskName $refusedName -ShortcutPath $sbShortcut -ModelsReportOnly 6>&1 3>&1 | Out-String
         Assert-True ($out -match 'Task Scheduler refused the logon task') 'warns about the refusal'
-        Assert-True (-not (Get-ClaudePetrykTask $refusedName)) 'no task'
+        Assert-True (-not (Get-PetrykTask $refusedName)) 'no task'
         Assert-Equal "`"$sbExe`"" (Get-RunValue $refusedName) 'Run value: the quoted exe path'
         Assert-True (-not (Test-RunValueDisabled $refusedName)) 'not turned off in Task Manager'
         Assert-Equal 'run' (([IO.File]::ReadAllText((Join-Path $sbData 'install.json')) | ConvertFrom-Json).autostart.kind) 'record: autostart kind'
@@ -325,14 +325,14 @@ try {
         Set-RunValue $testName $sbExe
         $out = Invoke-Install -ModelsReportOnly
         Assert-True ($out -match "removed the old HKCU Run value '$testName'") 'reported'
-        Assert-True ((Get-ClaudePetrykTask $testName) -and -not (Test-RunEntry $testName)) 'task only'
+        Assert-True ((Get-PetrykTask $testName) -and -not (Test-RunEntry $testName)) 'task only'
     }
 
     # --- uninstall -----------------------------------------------------------------------------------------------------
     Test-Case 'uninstall -KeepData: program, shortcut and task go; settings and data stay' {
         [void](Invoke-Install -ModelsReportOnly)
         $settings = Write-File (Join-Path $sbSettings 'settings.json')
-        $log = Write-File (Join-Path $sbData 'logs\ClaudePetryk.log')
+        $log = Write-File (Join-Path $sbData 'logs\Petryk.log')
         [void](Invoke-Uninstall -KeepData)
         Assert-NothingInstalled
         Assert-True ((Test-Path -LiteralPath $settings) -and (Test-Path -LiteralPath $log)) 'settings and data kept'
@@ -362,7 +362,7 @@ try {
     Test-Case 'uninstall -DryRun changes nothing; uninstall with nothing installed is fine' {
         [void](Invoke-Install -ModelsReportOnly)
         [void](Invoke-Uninstall -DryRun -RemoveData)
-        Assert-True ((Test-Path -LiteralPath $sbExe) -and (Test-Path -LiteralPath $sbShortcut) -and (Get-ClaudePetrykTask $testName)) 'all still there'
+        Assert-True ((Test-Path -LiteralPath $sbExe) -and (Test-Path -LiteralPath $sbShortcut) -and (Get-PetrykTask $testName)) 'all still there'
         Assert-True (Test-Path -LiteralPath (Join-Path $sbData 'install.json')) 'record still there'
         [void](Invoke-Uninstall -RemoveData)
         [void](Invoke-Uninstall -RemoveData)
@@ -398,7 +398,7 @@ try {
         $out = Invoke-Uninstall -DryRun -RemoveData
         Assert-True ($out -match 'Keeping .*status line install record') 'the dry run plans to keep the data, as the real run does'
         $out = Invoke-Uninstall -RemoveData
-        Assert-True ($out -match 'Could not put Claude Code.*still names claudepetryk-tap') 'the reason is shown'
+        Assert-True ($out -match 'Could not put Claude Code.*still names petryk-tap') 'the reason is shown'
         Assert-True (Test-Path -LiteralPath $sbTap) 'tap kept'
         Assert-True (-not (Test-Path -LiteralPath $sbExe)) 'the rest of the program deleted'
         Assert-True (Test-Path -LiteralPath (Join-Path $sbData 'statusline_install.json')) 'data kept: install record and backups'
@@ -422,9 +422,9 @@ try {
 
     Test-Case "uninstall leaves a status line that runs another folder's tap alone" {
         [void](Invoke-Install -ModelsReportOnly)
-        [void](Write-File (Join-Path $sbData 'statusline_install.json') '{"tap_command": "C:/elsewhere/claudepetryk-tap.exe"}')
+        [void](Write-File (Join-Path $sbData 'statusline_install.json') '{"tap_command": "C:/elsewhere/petryk-tap.exe"}')
         $out = Invoke-Uninstall -RemoveData
-        Assert-True ($out -match "statusLine runs C:/elsewhere/claudepetryk-tap\.exe, not this install's tap; left alone") 'reported'
+        Assert-True ($out -match "statusLine runs C:/elsewhere/petryk-tap\.exe, not this install's tap; left alone") 'reported'
         Assert-True (-not (Test-Path -LiteralPath $sbInstall)) "this install's tap went with the program"
         Assert-True (Test-Path -LiteralPath (Join-Path $sbData 'statusline_install.json')) 'the record stays, and with it the data folder'
     }
@@ -439,20 +439,20 @@ try {
             $env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
             Assert-Equal ([Environment]::GetFolderPath('LocalApplicationData')) (Get-UserFolder LOCALAPPDATA) 'the known folder'
             $env:LOCALAPPDATA = $saved
-            $env:CLAUDEPETRYK_TEST_ROOT = $null
+            $env:PETRYK_TEST_ROOT = $null
             Assert-Throws { Get-UserFolder LOCALAPPDATA } 'not the known folder' # the sandbox, with no test root declared
         } finally {
             $env:LOCALAPPDATA = $saved
-            $env:CLAUDEPETRYK_TEST_ROOT = $root
+            $env:PETRYK_TEST_ROOT = $root
         }
     }
 
     # --- the delete guard ----------------------------------------------------------------------------------------------
-    Test-Case 'guard: allows only the ClaudePetryk folders and Start menu shortcut' {
+    Test-Case 'guard: allows only the Petryk folders and Start menu shortcut' {
         $refused = @('', '   ', 'C:\', 'C:', '\', '.', 'a|b', $root, $env:LOCALAPPDATA, $env:APPDATA, "$sbData-evil", "$sbData\..\victim",
-            (Join-Path $realLocal 'Programs\ClaudePetryk'), (Join-Path $realLocal 'ClaudePetryk'), (Join-Path $realRoaming 'ClaudePetryk'), $env:SystemRoot,
-            (Join-Path (Get-StartMenuDir) 'Other.lnk'), (Join-Path (Get-StartMenuDir) 'ClaudePetryk.lnk.bak'), (Join-Path (Get-StartMenuDir) 'sub\ClaudePetryk.lnk'),
-            (Join-Path $root 'ClaudePetryk.lnk'))
+            (Join-Path $realLocal 'Programs\Petryk'), (Join-Path $realLocal 'Petryk'), (Join-Path $realRoaming 'Petryk'), $env:SystemRoot,
+            (Join-Path (Get-StartMenuDir) 'Other.lnk'), (Join-Path (Get-StartMenuDir) 'Petryk.lnk.bak'), (Join-Path (Get-StartMenuDir) 'sub\Petryk.lnk'),
+            (Join-Path $root 'Petryk.lnk'))
         foreach ($path in $refused) { Assert-Throws { Resolve-RemovablePath $path } 'Refusing' }
         foreach ($path in $sbInstall, $sbData, "$sbData\logs\x.log", $sbSettings, $sbShortcut, (Get-DefaultShortcutPath)) {
             Assert-Equal ([IO.Path]::GetFullPath($path)) (Resolve-RemovablePath $path) "allowed: $path"
@@ -461,11 +461,11 @@ try {
 
     Test-Case 'guard: uninstall with a crafted -InstallDir or -ShortcutPath stops before changing anything' {
         [void](Invoke-Install -ModelsReportOnly)
-        $canary = Write-File (Join-Path $root 'work\victim\ClaudePetryk\keep.txt')
+        $canary = Write-File (Join-Path $root 'work\victim\Petryk\keep.txt')
         Assert-Throws { & $uninstall -InstallDir (Split-Path $canary) -TaskName $testName -ShortcutPath $sbShortcut -RemoveData 6>$null 3>$null } 'Refusing'
-        Assert-Throws { & $uninstall -InstallDir $sbInstall -TaskName $testName -ShortcutPath (Join-Path $root 'work\victim\ClaudePetryk.lnk') -RemoveData 6>$null 3>$null } 'Refusing'
+        Assert-Throws { & $uninstall -InstallDir $sbInstall -TaskName $testName -ShortcutPath (Join-Path $root 'work\victim\Petryk.lnk') -RemoveData 6>$null 3>$null } 'Refusing'
         Assert-True (Test-Path -LiteralPath $canary) 'victim untouched'
-        Assert-True ((Get-ClaudePetrykTask $testName) -and (Test-Path -LiteralPath $sbExe) -and (Test-Path -LiteralPath $sbData)) 'nothing else happened'
+        Assert-True ((Get-PetrykTask $testName) -and (Test-Path -LiteralPath $sbExe) -and (Test-Path -LiteralPath $sbData)) 'nothing else happened'
     }
 
     Test-Case 'guard: a junction inside the program folder is removed as a link; its target survives' {
@@ -486,28 +486,28 @@ try {
     }
 
     # --- stopping the app and replacing its files ------------------------------------------------------------------------
-    $standIn = Join-Path $root 'standin\ClaudePetryk.exe'
+    $standIn = Join-Path $root 'standin\Petryk.exe'
     [void](New-Item -ItemType Directory -Force -Path (Split-Path $standIn))
     Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
     Add-Type -TypeDefinition $standInSource -OutputAssembly $standIn -OutputType WindowsApplication -ReferencedAssemblies PresentationFramework, PresentationCore, WindowsBase, System.Xaml
 
     Test-Case 'stop: a WPF app is asked to close and exits by itself; only processes from the given folder are found' {
         $dir = Join-Path $root 'work\a'
-        $exe = Join-Path $dir 'ClaudePetryk.exe'
+        $exe = Join-Path $dir 'Petryk.exe'
         [void](New-Item -ItemType Directory -Force -Path $dir)
         Copy-Item -LiteralPath $standIn -Destination $exe
         $marker = Join-Path $dir 'exit.txt'
         $process = Start-Process -FilePath $exe -ArgumentList "`"$marker`"" -PassThru
         [void]$process.WaitForInputIdle(15000)
-        $found = @(Get-ClaudePetrykProcess $dir)
-        Assert-Equal "$($process.Id)" (($found | ForEach-Object { $_.Id }) -join ',') 'exactly the stand-in, not other ClaudePetryk processes'
-        Assert-Equal 'closed' (Stop-ClaudePetrykProcess $found[0]) 'closed on request'
+        $found = @(Get-PetrykProcess $dir)
+        Assert-Equal "$($process.Id)" (($found | ForEach-Object { $_.Id }) -join ',') 'exactly the stand-in, not other Petryk processes'
+        Assert-Equal 'closed' (Stop-PetrykProcess $found[0]) 'closed on request'
         Assert-True (Test-Path -LiteralPath $marker) 'WPF ran its Exit handler (a graceful shutdown)'
     }
 
     Test-Case 'stop: an app that refuses is killed; an exe is replaced while it runs' {
         $dir = Join-Path $root 'work\b'
-        $exe = Join-Path $dir 'ClaudePetryk.exe'
+        $exe = Join-Path $dir 'Petryk.exe'
         [void](New-Item -ItemType Directory -Force -Path $dir)
         Copy-Item -LiteralPath $standIn -Destination $exe
         $marker = Join-Path $dir 'exit.txt'
@@ -517,7 +517,7 @@ try {
         Copy-FileSafely $replacement $exe
         Assert-Equal (Get-Sha256 $replacement) (Get-Sha256 $exe) 'replaced while the old one runs (as with the tap)'
         Assert-True (-not $process.HasExited) 'the old one keeps running'
-        Assert-Equal 'killed' (Stop-ClaudePetrykProcess $process -GraceSeconds 3) 'killed after refusing'
+        Assert-Equal 'killed' (Stop-PetrykProcess $process -GraceSeconds 3) 'killed after refusing'
         Assert-True (-not (Test-Path -LiteralPath $marker)) 'no graceful exit'
         Copy-FileSafely $replacement $exe
         Assert-True (-not (Test-Path -LiteralPath "$exe.old") -and -not (Test-Path -LiteralPath "$exe.new")) 'no .old or .new left once nothing runs it'
@@ -573,7 +573,7 @@ try {
         Assert-True ($out -match 'model: +silero_vad\.onnx: modified sherpa/silero_vad\.onnx') 'the installer reports it'
     }
 
-    $realDownloads = Join-Path $realLocal 'ClaudePetryk\downloads'
+    $realDownloads = Join-Path $realLocal 'Petryk\downloads'
     $required = @($script:ModelSpecs | Where-Object { -not $_.Optional })
     $cached = @($required | ForEach-Object { Join-Path $realDownloads "$($_.Cache)\$(([uri]$_.Url).Segments[-1])" })
     if (@($cached | Where-Object { -not (Test-Path -LiteralPath $_) }).Count -eq 0) {
@@ -583,7 +583,7 @@ try {
                 [void](New-Item -ItemType Directory -Force -Path (Split-Path $target))
                 Copy-Item -LiteralPath $file -Destination $target
             }
-            $keep = @((Write-File (Join-Path $sbModels 'vosk\other-model\keep.txt')), (Write-File (Join-Path $sbModels 'sherpa\claudepetryk-keywords.txt')))
+            $keep = @((Write-File (Join-Path $sbModels 'vosk\other-model\keep.txt')), (Write-File (Join-Path $sbModels 'sherpa\petryk-keywords.txt')))
             # As if an earlier extraction had stopped while tar was writing the last entry of the archive, tokens.txt.
             $kws = $required | Where-Object { $_.Name -like 'sherpa-onnx-kws-*' }
             Install-ModelArchive $kws (Join-Path $sbData "downloads\$($kws.Cache)\$(([uri]$kws.Url).Segments[-1])") $sbModels
@@ -603,7 +603,7 @@ try {
     }
 
     Test-Case 'models: the real models have every required file with its pinned SHA-256, and the optional ones present too (read only)' {
-        $realModels = Join-Path $realLocal 'ClaudePetryk\models'
+        $realModels = Join-Path $realLocal 'Petryk\models'
         foreach ($spec in $script:ModelSpecs) {
             if ($spec.Optional -and -not (Test-Path -LiteralPath (Join-Path $realModels $spec.Dir))) { continue }
             Assert-Equal '' (@(Test-ModelFiles $spec $realModels) -join ', ') "$($spec.Name) complete"
@@ -623,21 +623,21 @@ try {
     Stop-SandboxProcesses
     $env:LOCALAPPDATA = $realLocal
     $env:APPDATA = $realRoaming
-    $env:CLAUDEPETRYK_TEST_ROOT = $realTestRoot
+    $env:PETRYK_TEST_ROOT = $realTestRoot
     if (Test-Path -LiteralPath $root) { Remove-ItemNoFollow (Get-Item -LiteralPath $root -Force) } # this run's own new folder
 }
 
 # --- nothing left behind, nothing real changed ---------------------------------------------------------------------------
-$tasks = @(Get-ScheduledTask -TaskName 'ClaudePetryk*' -ErrorAction SilentlyContinue | ForEach-Object { $_.TaskPath + $_.TaskName })
+$tasks = @(Get-ScheduledTask -TaskName 'Petryk*' -ErrorAction SilentlyContinue | ForEach-Object { $_.TaskPath + $_.TaskName })
 $runValues = @(foreach ($key in $script:RunKey, $script:StartupApprovedKey) {
-    (Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).PSObject.Properties.Name | Where-Object { $_ -like 'ClaudePetryk*' } | ForEach-Object { "$key\$_" }
+    (Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).PSObject.Properties.Name | Where-Object { $_ -like 'Petryk*' } | ForEach-Object { "$key\$_" }
 })
-$links = @(Get-ChildItem -LiteralPath (Join-Path $realRoaming 'Microsoft\Windows\Start Menu\Programs') -Filter 'ClaudePetryk*.lnk' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+$links = @(Get-ChildItem -LiteralPath (Join-Path $realRoaming 'Microsoft\Windows\Start Menu\Programs') -Filter 'Petryk*.lnk' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
 Write-Host ''
 Write-Host 'Left behind:'
-Write-Host "  scheduled tasks ClaudePetryk*: $(if ($tasks) { $tasks -join ', ' } else { 'none' })"
-Write-Host "  Run / StartupApproved values ClaudePetryk*: $(if ($runValues) { $runValues -join ', ' } else { 'none' })"
-Write-Host "  Start menu shortcuts ClaudePetryk*.lnk: $(if ($links) { $links -join ', ' } else { 'none' })"
+Write-Host "  scheduled tasks Petryk*: $(if ($tasks) { $tasks -join ', ' } else { 'none' })"
+Write-Host "  Run / StartupApproved values Petryk*: $(if ($runValues) { $runValues -join ', ' } else { 'none' })"
+Write-Host "  Start menu shortcuts Petryk*.lnk: $(if ($links) { $links -join ', ' } else { 'none' })"
 Write-Host "  sandbox $root`: $(if (Test-Path -LiteralPath $root) { 'STILL THERE' } else { 'deleted' })"
 if (@($tasks + $runValues + $links | Where-Object { $_ -like "*$testName*" }).Count -or (Test-Path -LiteralPath $root)) {
     $script:failed++; Write-Host 'FAIL  the test left something behind' -ForegroundColor Red
@@ -648,7 +648,7 @@ $changed = @($realBefore.Keys | Where-Object { $realBefore[$_] -ne $realAfter[$_
 if ($changed) { $script:failed++; Write-Host "FAIL  real state changed during the run: $($changed -join ', ')" -ForegroundColor Red }
 else { $script:passed++; Write-Host "PASS  the real install, task, Run value, data, models, shortcut and Claude Code's settings.json were not modified" }
 foreach ($process in $otherInstances) {
-    Write-Host "  other ClaudePetryk PID $($process.Id) ($($process.Path)): $(if ($process.HasExited) { 'has exited meanwhile' } else { 'still running' })"
+    Write-Host "  other Petryk PID $($process.Id) ($($process.Path)): $(if ($process.HasExited) { 'has exited meanwhile' } else { 'still running' })"
 }
 
 Write-Host ''

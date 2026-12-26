@@ -1,8 +1,8 @@
 # Third-party notices
 
-`ClaudePetryk.exe` is published self-contained. The exe contains the .NET runtime and WPF and the NuGet packages for the
+`Petryk.exe` is published self-contained. The exe contains the .NET runtime and WPF and the NuGet packages for the
 microphone and the speech engines; their native DLLs ship next to it, in the same folder. The speech models are separate files under
-`%LOCALAPPDATA%\ClaudePetryk\models\` that the app reads at run time. This file gives the licence and the notice of each.
+`%LOCALAPPDATA%\Petryk\models\` that the app reads at run time. This file gives the licence and the notice of each.
 Versions, download URLs and SHA-256 are in `docs/THIRD_PARTY.md`; the dev-only tools listed there (benchmark, TTS voices,
 sprite tooling, test packages) are not shipped. No source code of these projects is copied into this repository.
 
@@ -240,7 +240,7 @@ DEALINGS IN THE SOFTWARE.
 
 ## Speech models
 
-Not shipped with the exe; read from `%LOCALAPPDATA%\ClaudePetryk\models\`.
+Not shipped with the exe; read from `%LOCALAPPDATA%\Petryk\models\`.
 
 - `sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01`: its `README.md` says "license: Apache License 2.0" (a zipformer
   keyword spotter of about 3.3 M parameters, BPE units, trained with icefall on GigaSpeech XL). Licence text below.
