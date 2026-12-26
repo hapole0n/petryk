@@ -157,7 +157,7 @@ Vocabulary check (`KwsBench vocab`):
 | pl-0.22 | patrick, patryk, patryku, patryka, patrykiem, patrykowi | (none of the Polish forms) |
 | ru-0.22 | петрик, петрика, патрик | петрику, петриком |
 | uk-v3-nano | петрик, петрику, петрика, патрік | петриком, петрикові, петрік, патрик |
-| uk-v3-small | петрик, петрику, петрика, петриком, петрикові, петрік, патрик, патрік | : |
+| uk-v3-small | петрик, петрику, петрика, петриком, петрикові, петрік, патрик, патрік | - |
 
 Decoys present: en 9 (pattern, patriot, petrol, petra, peter, petro, piotr, patron, metric), pl 13 (patrz, patrzy, patrzę,
 patriota, metryka, pietruszka...), ru 8 (петро, петя, петра, петр, метрика, петрушка, патрон, патриот), uk-nano 5, uk-small 8.
@@ -233,9 +233,9 @@ DLL pages) and peak commit are true peaks.
 | Vosk en + pl + ru in one process (smoke clips) | 86 | 1.1 % | 449 MB | 483 MB | 856 MB |
 | Vosk uk-v3-small grammar + decoys | 31.4 | 0.39 % | 644 MB | 678 MB | 1567 MB |
 | Vosk uk-v3-nano, full LM | 162 | 2.0 % | 201 MB | 379 MB | 1262 MB |
-| Whisper tiny per VAD segment, auto language (smoke clips) | 1.8 s per segment, 4 threads busy | : | 111 MB | 295 MB | 757 MB |
-| Whisper base per VAD segment, auto language (smoke clips) | 3.8 s per segment | : | 178 MB | 408 MB | 870 MB |
-| KWS + Whisper tiny verifier, actx 128, 4 candidate languages (smoke clips) | 1.0 s per call | : | 142 MB | 323 MB | 787 MB |
+| Whisper tiny per VAD segment, auto language (smoke clips) | 1.8 s per segment, 4 threads busy | - | 111 MB | 295 MB | 757 MB |
+| Whisper base per VAD segment, auto language (smoke clips) | 3.8 s per segment | - | 178 MB | 408 MB | 870 MB |
+| KWS + Whisper tiny verifier, actx 128, 4 candidate languages (smoke clips) | 1.0 s per call | - | 142 MB | 323 MB | 787 MB |
 
 ## What the benchmark should know
 
