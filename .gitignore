@@ -9,3 +9,4 @@ __pycache__/
 tools/kws-bench/out/
 tools/kws-bench/corpus/
 docs/recon/
+/models/
