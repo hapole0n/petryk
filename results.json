@@ -32,6 +32,16 @@
       "similar_words_percent": 56.3,
       "delay_median_s": -0.02
     },
+    "vosk_four_languages_whole_model": {
+      "setting": "U: LM en+pl+ru+uk | en-LM final+partial + pl-LM final+partial + ru-LM final+partial + uk-LM final+partial",
+      "calls_heard_percent": 85.9,
+      "noisy_percent": 61.9,
+      "false_alarms": 2,
+      "background_hours": 1.9698,
+      "false_alarms_per_hour": 1.0,
+      "similar_words_percent": 1.9,
+      "delay_median_s": 0.166
+    },
     "whisper_tiny": {
       "setting": "wh-tiny | any(fuzzy)",
       "calls_heard_percent": 67.5,
@@ -47,8 +57,15 @@
     "source": "docs/acceptance/4b_live_10min.csv",
     "minutes": 11.7,
     "cpu_percent_of_one_core": 8.6,
-    "private_mb_mean": 208,
-    "private_mb_max": 225
+    "private_working_set_mb_mean": 208,
+    "private_working_set_mb_max": 225,
+    "private_bytes_mb_mean": 986,
+    "private_bytes_mb_max": 1005
   },
-  "charts_drawn": "2026-12-26"
+  "charts_drawn": "2026-12-26",
+  "memory_mb_2026_12_06": {
+    "source": "tools/kws-bench/results/resources.csv",
+    "vosk_four_languages_list_of_words": 638,
+    "spotter_and_vosk_ukrainian": 260
+  }
 }

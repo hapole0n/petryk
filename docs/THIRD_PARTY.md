@@ -126,6 +126,7 @@ Pulled by the SDK from https://api.nuget.org/v3/index.json on 2026-12-05 (first 
   `%LOCALAPPDATA%\Petryk\downloads\piper-voices\`. Dataset licences are taken from each `MODEL_CARD`.
 - Several voice datasets are non-commercial or unclear (en_US-ryan, ru_RU-ruslan, en_US-lessac, en_GB-alan, ru_RU-irina,
   en_US-amy). They only generate the local, git-ignored benchmark corpus; neither voices nor generated audio are shipped or committed.
+  The exception is `tests/data/calls.wav`, made with gosia, darkman and joe, whose recordings are CC0.
 - Windows SAPI5/OneCore voices used by `tools/kws-bench/winvoice.ps1` are part of Windows; nothing was downloaded for them.
 - KWS benchmark models (`tools/kws-bench`), 2026-12-05: the sherpa-onnx release `kws-models` lists five models
   (gigaspeech 3.3M and its `-mobile` int8 repack, wenetspeech 3.3M (Chinese) and `-mobile`, zh-en 3M of 2025-12-20);

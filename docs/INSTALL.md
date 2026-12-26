@@ -19,6 +19,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1
 `-InstallStatuslineTap` also puts `petryk-tap` into the status line of the assistant. It keeps the old command and a backup of the
 settings, `scripts\restore-statusline.ps1` puts them back.
 
+From the first start the microphone is on as long as the widget runs. "Microphone on" in the right-click menu switches it off, in
+`settings.json` the key is `microphoneOn`.
+
 To try it without installing: `dotnet run --project src\Petryk -- --demo` shows invented numbers and all states.
 
 `scripts\uninstall.ps1` removes the program, the task and the shortcut and asks before it deletes data.

@@ -8,13 +8,16 @@
 [![Windows 11](https://img.shields.io/badge/Windows-11-d02020)](docs/INSTALL.md)
 
 Petryk is a pixel hare that sits in the empty part of the Windows taskbar. It shows how much of the usage limit of Claude is
-left, for the 5 hour and the 7 day window, and raises a finger when somebody says "Patrick", "Patryk" or "Петрик". The name is
-recognised on the computer itself, without internet. In the test it heard 237 of 320 calls and gave 2 false alarms in 2 hours.
+left, for the 5 hour and the 7 day window, and raises a finger when somebody says "Patrick", "Patryk" or "Петрик". In a test with
+synthetic voices on 6 December it heard 237 of 320 calls and gave 2 false alarms in 2 hours.
 
-This is my own project, not affiliated with Anthropic.
+**The microphone is on all the time while the widget runs.** The sound is neither saved nor sent, the name is recognised on the
+computer itself. A line in the menu switches the microphone off. The limits come from the internet: the widget asks Anthropic for them
+with the sign-in of Claude Code that is already on the computer. Details are under [Privacy](#privacy). This is my own project, not
+affiliated with Anthropic.
 
 The banner is drawn from a real run: the detector got the WAV file in the upper window, and its answers moved the hare. The strip with the
-numbers is a screenshot from Windows 11.
+numbers is a screenshot from Windows 11, only the hare on it is drawn anew.
 
 ## What it shows
 
@@ -55,11 +58,14 @@ similar words and 1.97 hours of background without the name.
 | Engine | Calls heard | False alarms per hour | Delay |
 |---|---|---|---|
 | Vosk in four languages, list of words | 98.4 % | 311.7 | 0.0 s |
+| Vosk in four languages, whole language model | 85.9 % | 1.0 | 0.17 s |
 | Whisper tiny after a voice detector | 67.5 % | 0 | 3.6 s |
 | Keyword spotter alone | 49.4 % | 1.0 | 0.39 s |
 | **Spotter and Vosk Ukrainian, in the widget** | **74.1 %** | **1.0** | **0.34 s** |
 
-The setting that hears almost everything also hears a name five times a minute in ordinary speech. The spotter knows English spellings, so
+The setting that hears almost everything also hears a name five times a minute in ordinary speech. Four Vosk models with the whole
+language were better than my choice, with the same false alarms. I did not take them because of the memory: four models took 638 MB (measured
+with the list of words), the spotter with one model 260 MB. The spotter knows English spellings, so
 it finds "Patrick" and most of "Patryk". Vosk adds the Ukrainian form. Russian stays weak, 18 %.
 
 ![Calls heard in each language, for both engines alone and together](docs/assets/languages.png)
@@ -100,7 +106,8 @@ More about threads, a hanging Explorer and memory: [docs/ARCHITECTURE.md](docs/A
 ![All seven animations of the hare](docs/assets/animations.webp)
 
 Ten frames, written as text files with one digit for every pixel (`assets/sprites/src`). A script checks them and makes the atlas. The program
-enlarges them only by whole numbers, so every pixel stays a square.
+enlarges them only by whole numbers, so every pixel stays a square. The drawing of the raised finger changed on 26 December. The
+screenshots of 6 December in `docs/screenshots` and `docs/acceptance` still show the first one.
 
 ## What went wrong and what I changed
 
@@ -112,6 +119,7 @@ enlarges them only by whole numbers, so every pixel stays a square.
 | The single exe unpacked its libraries into a temporary folder that another account may write to | The libraries lie next to the exe |
 | The installer still refused a build with libraries next to the exe. Found while preparing this repository | It copies them and checks that they are there |
 | "4 %" did not say whether it is used or left | The word "left" stands in the widget |
+| The raised finger was thin and stood in the middle of the fist, so it looked like a rude gesture | A new drawing: the finger at the edge of the fist, the thumb spread |
 | An empty bar looked like a missing number | A missing number has a dash and no bar |
 
 ## Tests
@@ -122,8 +130,8 @@ dotnet test tests/Petryk.Tap.Tests
 dotnet test tests/Petryk.Tests           # Windows: drawing, microphone, command line
 ```
 
-On Linux, 26 December 2026: 411 tests of the core pass and one is skipped, because it needs Windows. Two of the 411 run the detector on
-`calls.wav` from the sound to the event. Without the models these two are skipped as well. The 9 tests of the status line program start it as a
+On Linux, 26 December 2026: 415 tests of the core pass and one is skipped, because it needs Windows. Two of the 415 run the detector on
+`calls.wav` from the sound to the event, a third one switches the microphone off and on. Without the models these three are skipped as well. The 9 tests of the status line program start it as a
 real process. The Windows projects compile on Linux without warnings, their tests run only in CI on `windows-latest`.
 
 The pictures: `tools/film/record.sh` runs the real code, `python tools/film/films.py` and `python tools/film/charts.py` draw. The numbers lie in
@@ -145,8 +153,13 @@ docs/acceptance/     measurements and screenshots from Windows, December 2026
 
 ## Privacy
 
-The sound stays in memory, about 10 seconds of it, and is not written to disk. A debug setting, off at the start, keeps the last call.
-Recognised text is not logged. The sign-in token is read for the request and never saved or shown in logs.
+- **Microphone.** It is open as long as the widget runs, except while the display is off. "Microphone on" in the menu closes it, and it stays
+  closed after a restart until it is switched on again.
+- **Sound.** About 10 seconds stay in memory. Nothing is written to disk and nothing is sent. Only a debug setting, off from the start,
+  keeps the last call in a file.
+- **Log.** It keeps only the time and the form of the name that was heard, never other words.
+- **Limits.** Every 150 seconds the widget reads the sign-in token of Claude Code from its file and sends it to `api.anthropic.com`, nowhere
+  else. The token is never saved again or shown in the log.
 
 ## Limitations
 
@@ -154,7 +167,7 @@ Recognised text is not logged. The sign-in token is read for the request and nev
 - One voice, one laptop, one taskbar at the bottom of the main screen.
 - The speech in the test is synthetic, television and room are mixed in by a program. With noise 43 % of the calls are heard instead of 74 %.
 - The widget itself last ran on 7 December 2026. After that I sorted the code into projects. Since then only tests have run, it
-  has not been on a real taskbar again. macOS was not tried at all.
+  has not been on a real taskbar again. The microphone switch is from 26 December, it was tested with a substitute for the microphone. macOS was not tried at all.
 
 ## About
 

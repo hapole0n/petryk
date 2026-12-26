@@ -29,7 +29,8 @@ background. The delay is counted from the end of the name.
 | **spotter and Vosk Ukrainian, whole language model** | **74.1 %** | **1.0** | **1.9 %** | **0.34 s** |
 
 A recogniser that knows only the names and a few other words hears a name in almost everything. With the whole language model
-the false alarms go away. Four such models hear the most, but every one of them takes its own memory. Whisper is precise and
+the false alarms go away. Four such models hear more than the widget, but every one of them takes its own memory: four models with the list of
+words reached 638 MB, the spotter with one whole language model 260 MB. Four whole language models were not measured for memory. Whisper is precise and
 answers too late for a hare that should look up while you still talk.
 
 The widget uses the last row: the spotter for English and most of Polish, Vosk for Ukrainian. Russian stays weak, 18 % of 60 calls.

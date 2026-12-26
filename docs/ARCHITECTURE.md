@@ -49,7 +49,9 @@ When a reset time has passed without new data, the widget shows "about 100 %". N
 
 ![Memory and processor in 12 minutes with the live microphone](assets/live.png)
 
-Measured on 6 December 2026 with both speech engines. Two findings decided how it is published
+Measured on 6 December 2026 with both speech engines. The chart shows the private working set, the number that the Task Manager calls memory:
+208 MB on average, 225 MB at most. What the process reserved for itself (private bytes) was 986 MB on average, up to 1005 MB, most of it not in
+physical memory. Two findings decided how it is published
 (`src/Petryk/Properties/PublishProfiles/win-x64.pubxml`):
 
 1. Packing the native libraries into the exe makes Windows unpack them into a temporary folder, where another account of the computer

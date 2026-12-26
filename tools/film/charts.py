@@ -34,13 +34,13 @@ def family(config: str) -> str | None:
     if config.startswith("kws"):
         return "keyword spotter (sherpa-onnx)"
     if config.startswith("vosk"):
-        return "Vosk, words and sounds" if not config.lower().endswith("-lm") else "Vosk, whole language"
+        return "Vosk, list of words" if not config.lower().endswith("-lm") else "Vosk, whole language model"
     return "Whisper after a voice detector" if config.startswith("wh") else None
 
 
 def engines(table: list[dict]) -> None:
-    looks = {"two or three together": (GRAY, "o", 16), "keyword spotter (sherpa-onnx)": (NAVY, "s", 26), "Vosk, words and sounds": (RED, "^", 30),
-             "Vosk, whole language": (GOLD, "D", 34), "Whisper after a voice detector": ("#7a3b96", "v", 40)}
+    looks = {"two or three together": (GRAY, "o", 16), "keyword spotter (sherpa-onnx)": (NAVY, "s", 26), "Vosk, list of words": (RED, "^", 30),
+             "Vosk, whole language model": (GOLD, "D", 34), "Whisper after a voice detector": ("#7a3b96", "v", 40)}
     fig, ax = plt.subplots(figsize=(8.2, 4.5))
     shown = 0
     for name, (color, marker, size) in looks.items():
@@ -93,25 +93,36 @@ def live() -> dict:
     cpu = [100 * (float(b["cpu_s"]) - float(a["cpu_s"])) / (float(b["t_s"]) - float(a["t_s"])) for a, b in zip(run, run[1:])]
     fig, (a, b) = plt.subplots(1, 2, figsize=(8.2, 2.7))
     a.plot(t, mem, color=TEAL)
-    a.set(xlabel="minutes", ylabel="MB", title="private memory", ylim=(0, 260))
+    a.set(xlabel="minutes", ylabel="MB", title="private working set", ylim=(0, 260))
     b.plot(t[1:], cpu, color=NAVY)
     b.set(xlabel="minutes", ylabel="% of one core", title="processor", ylim=(0, None))
     okno(fig, OUT / "live.png", "live_10min.csv", "chart", status=["live microphone, Windows 11 laptop", "6.12.2026, 19:40 to 19:52"])
     steady = run[6:]
     seconds = float(steady[-1]["t_s"]) - float(steady[0]["t_s"])
     return {"minutes": round(t[-1], 1), "cpu_percent_of_one_core": round(100 * (float(steady[-1]["cpu_s"]) - float(steady[0]["cpu_s"])) / seconds, 1),
-            "private_mb_mean": round(sum(float(r["private_ws_mb"]) for r in steady) / len(steady)), "private_mb_max": round(max(mem))}
+            "private_working_set_mb_mean": round(sum(float(r["private_ws_mb"]) for r in steady) / len(steady)), "private_working_set_mb_max": round(max(mem)),
+            "private_bytes_mb_mean": round(sum(float(r["private_bytes_mb"]) for r in steady) / len(steady)),
+            "private_bytes_mb_max": round(max(float(r["private_bytes_mb"]) for r in run))}
 
 
 def numbers(table: list[dict]) -> dict:
     out = {}
     for name, key in {"widget": CHOICE, "spotter_alone": ("kws-g-b1", "thr=0.3"), "vosk_four_languages": ("vosk4[en+pl+ru+uk-nano]", "final+partial"),
+                      "vosk_four_languages_whole_model": ("U: LM en+pl+ru+uk", "en-LM final+partial + pl-LM final+partial + ru-LM final+partial + uk-LM final+partial"),
                       "whisper_tiny": ("wh-tiny", "any(fuzzy)")}.items():
         r = pick(table, *key)
         out[name] = {"setting": " | ".join(key), "calls_heard_percent": round(100 * float(r["recall_clean"]), 1), "noisy_percent": round(100 * float(r["recall_noisy"]), 1),
                      "false_alarms": int(r["fa_bg"]), "background_hours": float(r["bg_hours"]), "false_alarms_per_hour": round(float(r["fa_per_h_bg"]), 1),
                      "similar_words_percent": round(100 * float(r["hard_far"]), 1), "delay_median_s": float(r["lat_med_s"])}
     return out
+
+
+def memory() -> dict:
+    """Largest private working set in five minutes of television, one run each. Four Vosk models ran with the list of words only."""
+    with (BENCH / "resources.csv").open(encoding="utf-8") as f:
+        mb = {(r["config"], r["chunk"]): round(float(r["private_ws_max_mb"])) for r in csv.DictReader(f)}
+    return {"source": "tools/kws-bench/results/resources.csv", "vosk_four_languages_list_of_words": mb["res-vosk-4-rt", "tv5"],
+            "spotter_and_vosk_ukrainian": mb["res-final-uknanob10-rt", "tv5"]}
 
 
 def main() -> None:
@@ -122,6 +133,7 @@ def main() -> None:
     path = ROOT / "results.json"
     results = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     results["benchmark_2026_12_06"] = {"source": "tools/kws-bench/results/metrics.csv", "settings": len(table), **numbers(table)}
+    results["memory_mb_2026_12_06"] = memory()
     results["live_2026_12_06"] = {"source": "docs/acceptance/4b_live_10min.csv", **live()}
     results["charts_drawn"] = datetime.now().date().isoformat()
     path.write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

@@ -39,13 +39,18 @@ def hare_frames() -> dict[str, np.ndarray]:
 HARE = hare_frames()
 
 
-def find(strip: np.ndarray) -> tuple[int, int]:
-    """Where the hare sits on a screenshot: the place at which one of the frames fits pixel for pixel."""
+def find(strip: np.ndarray, finger: bool) -> tuple[int, int]:
+    """Where the hare sits on a screenshot: the place at which one of the frames fits pixel for pixel. The screenshots with the
+    finger show the drawing of 6 December, which has the same ears as the present one, so there only the ears are compared."""
+    frames = [f for name, f in HARE.items() if name.startswith("finger") == finger]
     for y in range(4, 9):
         for x in range(120, 200):
             part = strip[y : y + 48, x : x + 64]
-            for f in HARE.values():
+            for f in frames:
                 m = f[..., 3] > 0
+                if finger:
+                    m = m.copy()
+                    m[18:], m[:, :26] = False, False
                 if (part[m] == f[m][:, :3]).all():
                     return x, y
     raise SystemExit("no hare on the screenshot")
@@ -56,7 +61,7 @@ class Strip:
 
     def __init__(self, name: str):
         self.im = np.asarray(Image.open(SHOTS / f"taskbar_demo_{name}.png").convert("RGB")).copy()
-        self.x, self.y = find(self.im)
+        self.x, self.y = find(self.im, "finger" in name)
         x0, x1 = self.x - 2, self.x + 66
         a = np.linspace(0, 1, x1 - x0)[None, :, None]
         self.im[:, x0:x1] = (self.im[:, x0 - 1 : x0] * (1 - a) + self.im[:, x1 : x1 + 1] * a).round()
@@ -101,7 +106,7 @@ def banner() -> None:
     px = lambda t: wave.x + int(t / line["seconds"] * wave.w)  # noqa: E731
     strip = Strip("1_normal")
     base = Ostry(840, 306)
-    c = base.window(8, 10, 290, 258, "petryk", "hare", menu=["File", "View", "Help"], status=["C#, .NET 10, WPF", "offline"])
+    c = base.window(8, 10, 290, 258, "petryk", "hare", menu=["File", "View", "Help"], status=["C#, .NET 10, WPF", "name heard offline"])
     base.text(c.x + 10, c.y + 4, "Petryk", "h1", NAVY)
     base.lines(c.x + 11, c.y + 50, ["A hare in the Windows taskbar.", "It shows how much of a usage", "limit is left and raises a finger", "when it hears its name."], "lead", step=19)
     for i, (icon, text) in enumerate([("chart", "237 of 320 test calls heard"), ("clock", "2 false alarms in 2 hours"), ("lock", "the sound never leaves the computer")]):
@@ -181,7 +186,8 @@ def windows() -> None:
     s.text(c.x + 4, c.y + 171, "Exact times until the reset", "ui")
     c = s.window(242, 8, 226, 222, "the right button", "hare")
     s.foto(Box(c.x + 3, c.y + 6, 211, 122), menu.crop((152, 56, 574, 300)))
-    s.text(c.x + 4, c.y + 137, "Menu above the widget", "ui")
+    s.text(c.x + 4, c.y + 137, "Menu on 6 December. The line", "ui")
+    s.text(c.x + 4, c.y + 151, "\"Microphone on\" was added later.", "ui")
     c = s.window(476, 8, 356, 222, "microphone test", "scope")
     s.foto(Box(c.x + 3, c.y + 6, 340, 64), mic.crop((22, 172, 702, 300)))
     s.foto(Box(c.x + 3, c.y + 78, 340, 52), mic.crop((22, 446, 702, 550)))

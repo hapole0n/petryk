@@ -8,13 +8,15 @@
 [![Windows 11](https://img.shields.io/badge/Windows-11-d02020)](docs/INSTALL.md)
 
 Petryk to pikselowy zając, który siedzi w pustej części paska zadań Windows. Pokazuje, ile zostało z limitu użycia Claude w oknie
-pięciogodzinnym i siedmiodniowym, i podnosi palec, kiedy ktoś powie "Patrick", "Patryk" albo "Петрик". Imię rozpoznaje sam
-komputer, bez internetu. W teście usłyszał 237 z 320 zawołań i pomylił się 2 razy w ciągu 2 godzin.
+pięciogodzinnym i siedmiodniowym, i podnosi palec, kiedy ktoś powie "Patrick", "Patryk" albo "Петрик". W teście z 6 grudnia, na głosach
+syntetycznych, usłyszał 237 z 320 zawołań i pomylił się 2 razy w ciągu 2 godzin.
 
-To mój własny projekt, niezwiązany z firmą Anthropic.
+**Mikrofon jest włączony przez cały czas, kiedy widżet działa.** Dźwięk nie jest zapisywany ani wysyłany, a imię rozpoznaje sam
+komputer. Mikrofon można wyłączyć w menu. Limity pochodzą z internetu: widżet pyta o nie firmę Anthropic i używa do tego logowania Claude
+Code, które już jest na komputerze. Szczegóły są w części [Prywatność](#prywatność). To mój własny projekt, niezwiązany z firmą Anthropic.
 
 Baner powstał z prawdziwego uruchomienia: detektor dostał plik WAV z górnego okna, a jego odpowiedzi poruszyły zającem. Pasek z liczbami
-to zrzut ekranu z Windows 11.
+to zrzut ekranu z Windows 11, tylko zając jest na nim narysowany od nowa.
 
 ## Co pokazuje
 
@@ -55,12 +57,14 @@ Porównałem 310 ustawień trzech silników (sherpa-onnx, Vosk, Whisper) na synt
 | Silnik | Usłyszane zawołania | Fałszywe alarmy na godzinę | Opóźnienie |
 |---|---|---|---|
 | Vosk w czterech językach, lista słów | 98,4 % | 311,7 | 0,0 s |
+| Vosk w czterech językach, pełny model języka | 85,9 % | 1,0 | 0,17 s |
 | Whisper tiny po detektorze mowy | 67,5 % | 0 | 3,6 s |
 | Sam wykrywacz słów | 49,4 % | 1,0 | 0,39 s |
 | **Wykrywacz i ukraiński Vosk, tak jak w widżecie** | **74,1 %** | **1,0** | **0,34 s** |
 
-Ustawienie, które słyszy prawie wszystko, w zwykłej rozmowie słyszy imię także pięć razy na minutę. Wykrywacz zna angielską pisownię,
-więc znajduje "Patrick" i większość "Patryk". Vosk dokłada formę ukraińską. Rosyjski wypada słabo, 18 %.
+Ustawienie, które słyszy prawie wszystko, w zwykłej rozmowie słyszy imię także pięć razy na minutę. Cztery modele Vosk z pełnym
+modelem języka wypadły lepiej niż mój wybór, przy tej samej liczbie fałszywych alarmów. Nie wziąłem ich ze względu na pamięć: cztery modele
+zajęły 638 MB (pomiar z listą słów), a wykrywacz z jednym modelem 260 MB. Wykrywacz zna angielską pisownię, więc znajduje "Patrick" i większość "Patryk". Vosk dokłada formę ukraińską. Rosyjski wypada słabo, 18 %.
 
 ![Usłyszane zawołania w każdym języku, dla obu silników osobno i razem](docs/assets/languages.png)
 
@@ -101,7 +105,8 @@ Wątki, zawieszony Explorer i pamięć są opisane w [docs/ARCHITECTURE.md](docs
 ![Wszystkie siedem animacji zająca](docs/assets/animations.webp)
 
 Ma dziesięć klatek zapisanych w plikach tekstowych, jedna cyfra to jeden piksel (`assets/sprites/src`). Skrypt sprawdza je i składa w atlas.
-Program powiększa je tylko o liczby całkowite, dlatego każdy piksel zostaje kwadratem.
+Program powiększa je tylko o liczby całkowite, dlatego każdy piksel zostaje kwadratem. Rysunek podniesionego palca zmienił się 26 grudnia.
+Na zrzutach z 6 grudnia w `docs/screenshots` i `docs/acceptance` widać jeszcze pierwszy.
 
 ## Co poszło nie tak i co zmieniłem
 
@@ -113,6 +118,7 @@ Program powiększa je tylko o liczby całkowite, dlatego każdy piksel zostaje k
 | Pojedynczy plik exe rozpakowywał biblioteki do folderu tymczasowego, w którym może pisać inne konto | Biblioteki leżą obok exe |
 | Instalator dalej odrzucał program z bibliotekami obok exe. Wyszło to przy przygotowaniu tego repozytorium | Kopiuje je i sprawdza, czy są |
 | Napis "4 %" nie mówił, czy to zużyte, czy pozostałe | W widżecie stoi słowo "left" |
+| Podniesiony palec był cienki i wyrastał ze środka pięści, więc wyglądał jak obraźliwy gest | Nowy rysunek: palec na brzegu pięści i odstawiony kciuk |
 | Pusty pasek wyglądał tak samo jak brak liczby | Brak liczby to kreska, bez paska |
 
 ## Testy
@@ -123,8 +129,8 @@ dotnet test tests/Petryk.Tap.Tests
 dotnet test tests/Petryk.Tests           # Windows: rysowanie, mikrofon, wiersz poleceń
 ```
 
-Na Linuksie, 26 grudnia 2026: przechodzi 411 testów rdzenia, jeden jest pominięty, bo wymaga Windows. Dwa z tych 411 sprawdzają detektor
-na pliku `calls.wav`, od dźwięku do zdarzenia. Bez modeli te dwa też są pomijane. 9 testów programu dla wiersza stanu uruchamia go jako
+Na Linuksie, 26 grudnia 2026: przechodzi 415 testów rdzenia, jeden jest pominięty, bo wymaga Windows. Dwa z tych 415 sprawdzają detektor
+na pliku `calls.wav`, od dźwięku do zdarzenia, a trzeci wyłącza i włącza mikrofon. Bez modeli te trzy też są pomijane. 9 testów programu dla wiersza stanu uruchamia go jako
 prawdziwy proces. Projekty dla Windows kompilują się na Linuksie bez ostrzeżeń, ich testy działają tylko w CI na `windows-latest`.
 
 Obrazy: `tools/film/record.sh` uruchamia prawdziwy kod, a `python tools/film/films.py` i `python tools/film/charts.py` rysują. Liczby są w
@@ -146,8 +152,13 @@ docs/acceptance/     pomiary i zrzuty z Windows, grudzień 2026
 
 ## Prywatność
 
-Dźwięk zostaje w pamięci, około 10 sekund, i nie trafia na dysk. Ustawienie diagnostyczne, domyślnie wyłączone, zachowuje ostatnie zawołanie.
-Rozpoznany tekst nie jest zapisywany w dzienniku. Token logowania program czyta na czas zapytania, nigdy go nie zapisuje ani nie pokazuje.
+- **Mikrofon.** Jest otwarty, dopóki widżet działa, z przerwą na czas, kiedy ekran jest wygaszony. Pozycja "Microphone on" w menu go zamyka
+  i po ponownym uruchomieniu zostaje on zamknięty, aż ktoś go włączy.
+- **Dźwięk.** W pamięci jest około 10 sekund. Nic nie trafia na dysk i nic nie jest wysyłane. Tylko ustawienie diagnostyczne, domyślnie
+  wyłączone, zachowuje ostatnie zawołanie w pliku.
+- **Dziennik.** Zapisuje tylko godzinę i usłyszaną formę imienia, nigdy innych słów.
+- **Limity.** Co 150 sekund widżet czyta z pliku token logowania Claude Code i wysyła go do `api.anthropic.com`, nigdzie indziej. Tokenu
+  nie zapisuje i nie pokazuje w dzienniku.
 
 ## Ograniczenia
 
@@ -155,7 +166,7 @@ Rozpoznany tekst nie jest zapisywany w dzienniku. Token logowania program czyta 
 - Jeden głos, jeden laptop, jeden pasek na dole głównego ekranu.
 - Mowa w teście jest syntetyczna, telewizor i pogłos dodał program. W hałasie słychać 43 % zawołań zamiast 74 %.
 - Sam widżet działał ostatnio 7 grudnia 2026. Potem podzieliłem kod na projekty i od tego czasu uruchamiane były tylko testy, a na
-  prawdziwym pasku nikt go jeszcze nie oglądał. Na macOS nic nie było sprawdzane.
+  prawdziwym pasku nikt go jeszcze nie oglądał. Wyłącznik mikrofonu powstał 26 grudnia i był testowany bez prawdziwego mikrofonu. Na macOS nic nie było sprawdzane.
 
 ## O projekcie
 
