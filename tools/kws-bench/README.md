@@ -1,6 +1,6 @@
 # kws-bench
 
-Tools for the keyword-spotting benchmark. The report goes to `docs/KWS_BENCHMARK.md`.
+Tools for the keyword-spotting benchmark. The report goes to `docs/WAKE_WORD.md`.
 
 ## Synthetic speech: `synth.py`
 
@@ -232,13 +232,12 @@ streams and noise clips. Its Silero VAD finds no speech in the noise clips excep
 `bench_run.py` runs `KwsBench` configurations (engine settings: `python -I -X utf8 bench_run.py list`) over corpus
 chunks in parallel and writes `out/bench/<config>/<chunk>.jsonl`; `bench_eval.py` scores them into `results/`
 (`metrics.csv`, `sweeps.md`, `details.json`, `resources.csv`). Method, results and the engine choice:
-`docs/KWS_BENCHMARK.md`; the harness and its options: `ENGINES.md`.
+`docs/WAKE_WORD.md`; the harness and its options: `ENGINES.md`.
 
 ## Review experiments: `review/`
 
-Checks of the benchmark's conclusions (`docs/KWS_BENCHMARK.md`, section 7), written to the git-ignored `out/review/`:
+Checks of the benchmark's conclusions (`docs/WAKE_WORD.md`), written to the git-ignored `out/review/`:
 - `build_paired.py`: the clean positives as both spliced and natural sentences;
 - `build_negx.py`: the extra confusables in `hard_review.txt`;
 - `run_review.py`: runs `bench_run.py` configurations over those clips;
 - `review_eval.py`: scores everything.
-The commands are in section 7.3 of the report.

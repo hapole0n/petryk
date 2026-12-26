@@ -93,7 +93,7 @@ SHA-256 is of the `.nupkg` in `%USERPROFILE%\.nuget\packages`. The app's own pac
 
 ## NuGet packages for NativeAOT publish (SDK toolchain)
 
-Pulled by the SDK from https://api.nuget.org/v3/index.json on 2026-12-05 (first AOT publish in phase 0) and used by
+Pulled by the SDK from https://api.nuget.org/v3/index.json on 2026-12-05 (first AOT publish) and used by
 `src/Petryk.Tap` (`PublishAot`). The NativeAOT runtime from `runtime.win-x64.Microsoft.DotNet.ILCompiler` is linked into
 `petryk-tap.exe`. SHA-256 is of the `.nupkg` in `%USERPROFILE%\.nuget\packages`.
 
@@ -140,6 +140,6 @@ Pulled by the SDK from https://api.nuget.org/v3/index.json on 2026-12-05 (first 
 - NuGet packages of `tools/kws-bench/KwsBench`, 2026-12-05: restored from https://api.nuget.org/v3/index.json; SHA-256 is of the
   `.nupkg` in `%USERPROFILE%\.nuget\packages`. `org.k2fsa.sherpa.onnx` 2.0.3 depends on all nine platform runtime packages,
   so all nine were downloaded; only the win-x64 one reaches the build output.
-- App packages, 2026-12-06 (phase 4b): `NAudio.Wasapi` 3.3.0 (with `NAudio.Core` 3.3.0 and `System.Numerics.Tensors` 9.0.0), the two
+- App packages, 2026-12-06: `NAudio.Wasapi` 3.3.0 (with `NAudio.Core` 3.3.0 and `System.Numerics.Tensors` 9.0.0), the two
   sherpa-onnx packages and `Vosk` above, restored from https://api.nuget.org/v3/index.json. The single-file publish bundles only the
   win-x64 native files. Licence texts of everything inside the exe: `THIRD_PARTY_NOTICES.md`.

@@ -1,7 +1,7 @@
 # Wake-word engines and the benchmark harness
 
 Candidate engines for spotting Patrick / Patryk / Петрик and the C# harness `KwsBench` that
-streams WAV files through them. The corpus and the report (`docs/KWS_BENCHMARK.md`) are separate steps.
+streams WAV files through them. The corpus and the report (`docs/WAKE_WORD.md`) are separate steps.
 Dev tooling only: nothing here ships with the app.
 
 Files of this step: `KwsBench/` (harness), `keywords/` (sherpa-onnx keyword files and their generator),
@@ -41,7 +41,7 @@ Dev venv for the keyword generator: `%LOCALAPPDATA%\Petryk\venvs\kws-tools` with
 ## Build and run
 
 ```
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dotnet.ps1 build tools\kws-bench\KwsBench -c Release
+dotnet build tools\kws-bench\KwsBench -c Release
 cd tools\kws-bench
 # the .NET 10 runtime is per user, so tell the apphost where it is (Git Bash: DOTNET_ROOT="$LOCALAPPDATA\Microsoft\dotnet")
 set DOTNET_ROOT=%LOCALAPPDATA%\Microsoft\dotnet
@@ -63,7 +63,7 @@ against the main lists and the sweep rewrite.
 Audio is fed in `--chunk-ms` pieces (default 20 ms) as fast as possible; `--realtime` sleeps to 1x speed like a
 microphone. One engine configuration per process run, so the CPU and memory numbers belong to that configuration.
 `--lead-in S` feeds S seconds of silence before each file (times stay file-relative), so streaming models are
-warm at the first word. Tried for the benchmark: no gain (see `docs/KWS_BENCHMARK.md`), so it is off by default.
+warm at the first word. Tried for the benchmark: no gain (see `docs/WAKE_WORD.md`), so it is off by default.
 
 ### Output (JSON Lines on stdout, or `--out FILE.jsonl` with the summary also on stderr)
 
@@ -142,7 +142,7 @@ A hit is any recognized word matching the keyword regex. `--vosk-no-grammar` run
 0.5-1.0 s trailing silence). Partial hits are noisier than final ones (see the smoke test).
 
 Full language model (`--vosk-no-grammar`): the benchmark's precise mode (no false alarm from ordinary speech; see
-`docs/KWS_BENCHMARK.md`). `--vosk-vad-gate` feeds the recognizers only while Silero hears speech: the last 0.5 s
+`docs/WAKE_WORD.md`). `--vosk-vad-gate` feeds the recognizers only while Silero hears speech: the last 0.5 s
 before speech start is fed first, and the utterance is flushed 0.3 s after speech ends. Decoder settings are read
 from the model's `conf/model.conf`: uk-v3-nano ships `--beam=13.0`, the other small models `--beam=10.0`.
 `models\vosk\vosk-model-small-uk-v3-nano-beam10` is the same model as hard links with only that line changed to

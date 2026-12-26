@@ -93,7 +93,7 @@ Lead-in tests (one fresh stream per file again; ClaudePetryk.exe --kws-file <fol
 Reading: the keyword spotter finds fewer clips in one long stream (158 -> 144 / 129); Vosk finds about as many or
 more. Polish relies mostly on the spotter and drops 10-11 points (10 lost against 1 and 0 gained; two-sided sign
 test p = 0.012 and 0.002). The lead-in tests show why the fresh-stream method flatters the spotter: the same clip that
-is found when it starts the stream is lost after 1-6 s of silence or quiet-room noise. docs/KWS_BENCHMARK.md 3.2 saw
+is found when it starts the stream is lost after 1-6 s of silence or quiet-room noise. docs/WAKE_WORD.md 3.2 saw
 the same direction ("--lead-in 1.5": 195 -> 183 hits) but read it as "no cold-start effect". So the 74.1 % of the
 benchmark is about 3 points above what the app gets on a continuous microphone stream, about 10 points for Polish.
 Not verified here: the mechanism inside the spotter (stream state after a long quiet stretch, or the phase of its

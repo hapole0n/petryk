@@ -1,4 +1,4 @@
-"""Scores KwsBench runs against the corpus manifests.
+"""Scores KwsBench runs against the corpus manifests (dev tool).
 
 Usage: python -I -X utf8 bench_eval.py
 Reads out/bench/<config>/<chunk>.jsonl (written by bench_run.py) and corpus/{pos,neg}/manifest.jsonl.

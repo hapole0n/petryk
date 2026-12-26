@@ -1,4 +1,4 @@
-"""Review of docs/KWS_BENCHMARK.md: confusables missing from texts/hard_negatives.txt.
+"""Review of docs/WAKE_WORD.md: confusables missing from texts/hard_negatives.txt.
 
 Synthesizes review/hard_review.txt (every phrase x every voice of its language, length_scale 1.0) with make_neg.py's
 own job and voice helpers into out/review/negx/ (corpus/neg stays untouched). Piper is random from run to run, so a

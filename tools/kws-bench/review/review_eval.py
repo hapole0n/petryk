@@ -1,4 +1,4 @@
-"""Scores the review experiments of docs/KWS_BENCHMARK.md (section 7) with bench_eval.py's own rules.
+"""Scores the review experiments of docs/WAKE_WORD.md with bench_eval.py's own rules.
 
   python -I -X utf8 review\\review_eval.py
 1. paired clean set (build_paired.py): recall spliced -> natural per detector, sign test on the discordant bases;

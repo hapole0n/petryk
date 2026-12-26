@@ -16,7 +16,7 @@ from build_atlas import DEFAULT_SRC, H, ROOT, W, SpriteError, frame_image, load_
 
 REFERENCES = [ROOT / "reference" / "style_hare_head.png", ROOT / "reference" / "style_rabbit_finger.png"]
 TASKBAR = ROOT / "docs" / "recon" / "taskbar_now.png"  # physical 1920x60 screenshot at 125 % scaling
-GAP_RIGHT = 684  # Start button's left edge in TASKBAR: x < 684 is free (docs/recon/taskbar_summary.txt)
+GAP_RIGHT = 684  # Start button's left edge in TASKBAR: x < 684 is free
 STRIP_W = 760  # strip crop: the free gap plus the Start button, for scale
 BACKGROUNDS = [("#16223a reference navy", (0x16, 0x22, 0x3A)),
                ("#1c2028 dark taskbar", (0x1C, 0x20, 0x28)),
