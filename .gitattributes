@@ -1,2 +1,7 @@
-# core.autocrlf=true on this machine would check .sh files out with CRLF, which bash rejects.
-*.sh text eol=lf
+* text=auto eol=lf
+*.png binary
+*.webp binary
+*.gif binary
+*.wav binary
+*.ttf binary
+tools/film/data/hare.rgba binary
