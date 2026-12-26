@@ -38,8 +38,7 @@ wiggle) and `2_finger.txt` (raised finger, transitions, finger sway). Every fram
 edit `head_0`, copy the change into the other frames. The finger frames use the same head
 moved 2 px right, and the paw keeps a 1 px gap to the muzzle. A tone-1 rim on the lit
 top and left edges keeps the silhouette readable on a light taskbar. The build refuses a
-frame name that two files define. Earlier candidates are kept in
-`assets/sprites/candidates/` (not built).
+frame name that two files define.
 
 ## Build
 
