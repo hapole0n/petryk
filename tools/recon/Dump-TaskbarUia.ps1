@@ -465,10 +465,10 @@ $marks += $gap; $colors += [System.Drawing.Color]::Red
 
 # 9) Probe: one extra taskbar button, no activation, window placed off-screen.
 if ($Probe) {
-    [void][TbRecon]::SetCurrentProcessExplicitAppUserModelID('ClaudePetryk.Recon.Probe') # own taskbar group, so it is not merged into an existing button
+    [void][TbRecon]::SetCurrentProcessExplicitAppUserModelID('Petryk.Recon.Probe') # own taskbar group, so it is not merged into an existing button
     $before = [TbRecon]::LiveRect($first.Element)
     $form = New-Object ProbeForm
-    $form.Text = 'ClaudePetryk recon probe'
+    $form.Text = 'Petryk recon probe'
     $form.StartPosition = 'Manual'
     $form.Location = New-Object System.Drawing.Point(-20000, -20000)
     $form.Size = New-Object System.Drawing.Size(160, 80)
@@ -479,7 +479,7 @@ if ($Probe) {
         $probeNodes = [TbRecon]::DumpUia($tray, $MaxDepth, $MaxNodes)
         $probeRep = $probeNodes | Where-Object { $_.AutomationId -eq 'TaskbarFrameRepeater' } | Select-Object -First 1
         $probeKids = @(if ($probeRep) { Get-Children $probeNodes $probeRep })
-        $probeBtn = $probeKids | Where-Object { $_.AutomationId -like '*ClaudePetryk*' } | Select-Object -First 1
+        $probeBtn = $probeKids | Where-Object { $_.AutomationId -like '*Petryk*' } | Select-Object -First 1
     } finally { $form.Close(); $form.Dispose() }
     $after = Wait-RectSettled $first.Element $with 5000
     $sum.Add("PROBE +1 button               : first centered left $($before.Left) -> $($with.Left) (shift $($with.Left - $before.Left) px), group $($centered.Count) -> $($probeKids.Count) elements; Win32 'Start' child then $startWndWith")

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests of the Windows program: drawing with WPF, microphone, command line, taskbar host. They run only on Windows. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Compile Include="..\Petryk.Core.Tests\TestUtil.cs" Link="TestUtil.cs" />
+    <Compile Include="..\Petryk.Core.Tests\ManualClock.cs" Link="ManualClock.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Petryk\Petryk.csproj" />
+  </ItemGroup>
+
+</Project>

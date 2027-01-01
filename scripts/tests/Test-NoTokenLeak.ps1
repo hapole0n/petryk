@@ -1,7 +1,7 @@
 # Token-leak check. Loads the Claude Code OAuth access token into memory (read-only; the refresh token is not
 # used: the app never reads it) and searches every file under the project folder (artifacts, logs and bin/obj
-# included) and under %LOCALAPPDATA%\ClaudePetryk (logs, cache, state, ...), the app's crash dumps
-# (%LOCALAPPDATA%\CrashDumps\ClaudePetryk*.dmp: Windows Error Reporting writes them when the machine has LocalDumps on),
+# included) and under %LOCALAPPDATA%\Petryk (logs, cache, state, ...), the app's crash dumps
+# (%LOCALAPPDATA%\CrashDumps\Petryk*.dmp: Windows Error Reporting writes them when the machine has LocalDumps on),
 # plus every git object of each repository found there, decompressed by git cat-file (a token committed and later
 # deleted is found too).
 # Needles, as UTF-8 and as UTF-16LE bytes: the whole token; 32 characters of its random body after the
@@ -13,8 +13,8 @@
 # Exit codes: 0 PASS, 1 FAIL (match, unreadable file or self-test failure), 2 credentials not readable.
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path (Split-Path $PSScriptRoot)
-$dumps = @(Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'CrashDumps') -Filter 'ClaudePetryk*.dmp' -File -ErrorAction SilentlyContinue | ForEach-Object FullName)
-$roots = @($projectRoot, (Join-Path $env:LOCALAPPDATA 'ClaudePetryk')) + $dumps # a root may be a single file
+$dumps = @(Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'CrashDumps') -Filter 'Petryk*.dmp' -File -ErrorAction SilentlyContinue | ForEach-Object FullName)
+$roots = @($projectRoot, (Join-Path $env:LOCALAPPDATA 'Petryk')) + $dumps # a root may be a single file
 $latin1 = [Text.Encoding]::GetEncoding(28591) # maps byte n to char n, so byte patterns can be found with string search
 $git = Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 

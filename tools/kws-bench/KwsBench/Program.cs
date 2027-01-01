@@ -171,7 +171,7 @@ sealed class Opt
 {
     public string Engine = "";
     [JsonIgnore] public List<string> Inputs = [];
-    public string Models = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClaudePetryk", "models");
+    public string Models = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Petryk", "models");
     public int ChunkMs = 20;
     public bool Realtime;
     public float LeadIn; // seconds of silence fed before each file (warm streaming state)

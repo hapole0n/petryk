@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests of src/Petryk.Core. They run on Linux, macOS and Windows. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Petryk.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- Only the native libraries of this machine instead of all nine platforms (280 MB). -->
+    <UseCurrentRuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">true</UseCurrentRuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <!-- WAV files written and read by another library than the one under test. -->
+    <PackageReference Include="NAudio.Core" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Petryk.Core\Petryk.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\data\calls.*" Link="data\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Import Project="..\..\build\Vosk.targets" />
+
+</Project>

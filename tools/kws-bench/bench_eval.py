@@ -1,4 +1,4 @@
-"""Scores KwsBench runs against the corpus manifests.
+"""Scores KwsBench runs against the corpus manifests (dev tool).
 
 Usage: python -I -X utf8 bench_eval.py
 Reads out/bench/<config>/<chunk>.jsonl (written by bench_run.py) and corpus/{pos,neg}/manifest.jsonl.
@@ -517,7 +517,7 @@ def detail_md(name):
     out += ['', '| hard negative (lang/word) | clips with a false alarm / clips |', '|---|---|']
     out += [f'| {g} | {k} / {n} |' for g, (k, n) in d['hard'].items() if k or g.startswith('group/') or g == 'all']
     out += ['', 'False alarms on ordinary background:', '']
-    out += [f"- {x['file']} ({x['cat']}, {x['lang']}): {x['n']} at {x['t']} — {'; '.join(sorted(set(x['what'])))[:160]}"
+    out += [f"- {x['file']} ({x['cat']}, {x['lang']}): {x['n']} at {x['t']}: {'; '.join(sorted(set(x['what'])))[:160]}"
             for x in d['fa_bg']] or ['- none']
     if d.get('fa_bg_files', 0) > len(d['fa_bg']):
         out.append(f"- ... {d['fa_bg_files'] - len(d['fa_bg'])} more files")

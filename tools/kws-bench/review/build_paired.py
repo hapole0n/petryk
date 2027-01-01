@@ -1,4 +1,4 @@
-"""Review of docs/KWS_BENCHMARK.md: is the spliced positive corpus easier than natural speech?
+"""Review of docs/WAKE_WORD.md: is the spliced positive corpus easier than natural speech?
 
 Renders every non-isolated clean base of corpus/pos both ways: spliced from its separately synthesized pieces (what
 make_pos.py does for 4 of 5 bases) and spoken as one natural sentence (what it does for every 5th). Same voice,

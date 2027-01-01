@@ -1,6 +1,6 @@
-"""Runs KwsBench configurations over the benchmark corpus, chunk by chunk, in parallel.
+"""Runs KwsBench configurations over the benchmark corpus, chunk by chunk, in parallel (dev tool).
 
-Usage (from anywhere; build first: scripts/dotnet.ps1 build tools/kws-bench/KwsBench -c Release -o tools/kws-bench/out/kwsbench2):
+Usage (from anywhere; build first: dotnet build tools/kws-bench/KwsBench -c Release -o tools/kws-bench/out/kwsbench2):
     python -I bench_run.py [-j 6] [-c pos,hard] <config> [<config>...]      configs: see CONFIGS, or 'list'
     -c limits the run to some chunks (pos, hard, bg, s1, s2, s3), e.g. to screen a configuration first.
     -s 0.05,0.1 replaces the KWS threshold sweep for this invocation (fewer spotters on long background chunks;
@@ -17,7 +17,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# A private build (scripts/dotnet.ps1 build KwsBench -c Release -o out/kwsbench2), so running jobs never lock a rebuild.
+# A private build (dotnet build KwsBench -c Release -o out/kwsbench2), so running jobs never lock a rebuild.
 EXE = os.path.join(HERE, 'out', 'kwsbench2', 'KwsBench.exe')
 OUT = os.path.join(HERE, 'out', 'bench')
 C = 'corpus'
@@ -33,7 +33,7 @@ CHUNKS = {
     # subsets for the costly Whisper base run: clean positives, the main hard negatives (list made from the manifest)
     'clean': [f'{C}/pos/clean'],
     'hardspec': ['@out/hardspec.txt'],
-    # 5-minute excerpts for realtime CPU runs (out/excerpts, see docs/KWS_BENCHMARK.md): TV evening, quiet room
+    # 5-minute excerpts for realtime CPU runs (out/excerpts, see docs/WAKE_WORD.md): TV evening, quiet room
     'tv5': ['out/excerpts/tv_5min.wav'],
     'quiet5': ['out/excerpts/quiet_5min.wav'],
 }

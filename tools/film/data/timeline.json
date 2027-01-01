@@ -1,0 +1,341 @@
+{
+  "file": "calls.wav",
+  "seconds": 26.006,
+  "sensitivity": 5,
+  "threshold": 0.3,
+  "seed": 7,
+  "words": [
+    {
+      "t": 5.32,
+      "word": "PATRICK",
+      "src": "kws"
+    },
+    {
+      "t": 12.46,
+      "word": "PATRICK",
+      "src": "kws"
+    },
+    {
+      "t": 20.08,
+      "word": "PATRICK",
+      "src": "kws"
+    }
+  ],
+  "speech": [
+    {
+      "t": 1.26,
+      "on": true
+    },
+    {
+      "t": 3.3,
+      "on": false
+    },
+    {
+      "t": 4.58,
+      "on": true
+    },
+    {
+      "t": 6.16,
+      "on": false
+    },
+    {
+      "t": 11.72,
+      "on": true
+    },
+    {
+      "t": 14.18,
+      "on": false
+    },
+    {
+      "t": 19.34,
+      "on": true
+    },
+    {
+      "t": 20.9,
+      "on": false
+    }
+  ],
+  "finger": [
+    {
+      "t": 5.32,
+      "on": true
+    },
+    {
+      "t": 9.16,
+      "on": false
+    },
+    {
+      "t": 12.46,
+      "on": true
+    },
+    {
+      "t": 17.18,
+      "on": false
+    },
+    {
+      "t": 20.08,
+      "on": true
+    },
+    {
+      "t": 23.9,
+      "on": false
+    }
+  ],
+  "frames": [
+    {
+      "t": 0.02,
+      "frame": "head_0",
+      "animation": "head_idle"
+    },
+    {
+      "t": 5.32,
+      "frame": "to_finger_0",
+      "animation": "to_finger"
+    },
+    {
+      "t": 5.42,
+      "frame": "to_finger_1",
+      "animation": "to_finger"
+    },
+    {
+      "t": 5.52,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 5.88,
+      "frame": "finger_1",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 6.24,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 6.6,
+      "frame": "finger_2",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 6.96,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 7.32,
+      "frame": "finger_1",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 7.68,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 8.04,
+      "frame": "finger_2",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 8.4,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 8.76,
+      "frame": "finger_1",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 9.12,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 9.22,
+      "frame": "to_finger_1",
+      "animation": "to_head"
+    },
+    {
+      "t": 9.32,
+      "frame": "to_finger_0",
+      "animation": "to_head"
+    },
+    {
+      "t": 9.42,
+      "frame": "head_0",
+      "animation": "head_idle"
+    },
+    {
+      "t": 12.46,
+      "frame": "to_finger_0",
+      "animation": "to_finger"
+    },
+    {
+      "t": 12.56,
+      "frame": "to_finger_1",
+      "animation": "to_finger"
+    },
+    {
+      "t": 12.66,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 13.02,
+      "frame": "finger_1",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 13.38,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 13.74,
+      "frame": "finger_2",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 14.1,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 14.46,
+      "frame": "finger_1",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 14.82,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 15.18,
+      "frame": "finger_2",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 15.54,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 15.9,
+      "frame": "finger_1",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 16.26,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 16.62,
+      "frame": "finger_2",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 16.98,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 17.18,
+      "frame": "to_finger_1",
+      "animation": "to_head"
+    },
+    {
+      "t": 17.28,
+      "frame": "to_finger_0",
+      "animation": "to_head"
+    },
+    {
+      "t": 17.38,
+      "frame": "head_0",
+      "animation": "head_idle"
+    },
+    {
+      "t": 20.08,
+      "frame": "to_finger_0",
+      "animation": "to_finger"
+    },
+    {
+      "t": 20.18,
+      "frame": "to_finger_1",
+      "animation": "to_finger"
+    },
+    {
+      "t": 20.28,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 20.64,
+      "frame": "finger_1",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 21,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 21.36,
+      "frame": "finger_2",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 21.72,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 22.08,
+      "frame": "finger_1",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 22.44,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 22.8,
+      "frame": "finger_2",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 23.16,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 23.52,
+      "frame": "finger_1",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 23.88,
+      "frame": "finger_0",
+      "animation": "finger_idle"
+    },
+    {
+      "t": 23.98,
+      "frame": "to_finger_1",
+      "animation": "to_head"
+    },
+    {
+      "t": 24.08,
+      "frame": "to_finger_0",
+      "animation": "to_head"
+    },
+    {
+      "t": 24.18,
+      "frame": "head_0",
+      "animation": "head_idle"
+    }
+  ]
+}

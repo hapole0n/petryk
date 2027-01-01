@@ -299,7 +299,7 @@ $JackSubTypes = @{
 $LocalMachineContainer = '{00000000-0000-0000-ffff-ffffffffffff}' # container of devices built into the PC
 $Roles = 'eConsole', 'eMultimedia', 'eCommunications'
 
-# Prototype of the app's built-in-mic heuristic (docs/recon/audio.md): the ACTIVE endpoint with the
+# Prototype of the app's built-in-mic heuristic (src/Petryk.Core/Audio/CaptureDevices.cs): the ACTIVE endpoint with the
 # highest score >= 50 is the built-in microphone. Uses documented endpoint properties only.
 function Get-BuiltInScore([CpRecon.Endpoint]$e) {
     $s = 0

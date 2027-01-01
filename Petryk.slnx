@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Petryk.Core/Petryk.Core.csproj" />
+    <Project Path="src/Petryk.Listen/Petryk.Listen.csproj" />
+    <Project Path="src/Petryk.Tap/Petryk.Tap.csproj" />
+    <Project Path="src/Petryk/Petryk.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Petryk.Core.Tests/Petryk.Core.Tests.csproj" />
+    <Project Path="tests/Petryk.Tests/Petryk.Tests.csproj" />
+    <Project Path="tests/Petryk.Tap.Tests/Petryk.Tap.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/film/Petryk.Film.csproj" />
+  </Folder>
+</Solution>

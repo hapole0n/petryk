@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Plays the real detector, the finger rules and the hare animator on a WAV file and writes what happened when, for the
+       films of the README (tools/film/films.py). Linux, macOS and Windows. Not shipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>petryk-film</AssemblyName>
+    <RootNamespace>Petryk.Film</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <UseCurrentRuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">true</UseCurrentRuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Petryk.Core\Petryk.Core.csproj" />
+  </ItemGroup>
+
+  <Import Project="..\..\build\Vosk.targets" />
+
+</Project>

@@ -1,7 +1,7 @@
 # Wake-word engines and the benchmark harness
 
 Candidate engines for spotting Patrick / Patryk / Петрик and the C# harness `KwsBench` that
-streams WAV files through them. The corpus and the report (`docs/KWS_BENCHMARK.md`) are separate steps.
+streams WAV files through them. The corpus and the report (`docs/WAKE_WORD.md`) are separate steps.
 Dev tooling only: nothing here ships with the app.
 
 Files of this step: `KwsBench/` (harness), `keywords/` (sherpa-onnx keyword files and their generator),
@@ -9,8 +9,8 @@ Files of this step: `KwsBench/` (harness), `keywords/` (sherpa-onnx keyword file
 
 ## Models
 
-All under `%LOCALAPPDATA%\ClaudePetryk\models\`. URLs, versions, SHA-256 and licences: `docs/THIRD_PARTY.md`.
-Originals stay in `%LOCALAPPDATA%\ClaudePetryk\downloads\<name>\`.
+All under `%LOCALAPPDATA%\Petryk\models\`. URLs, versions, SHA-256 and licences: `docs/THIRD_PARTY.md`.
+Originals stay in `%LOCALAPPDATA%\Petryk\downloads\<name>\`.
 
 | Folder / file | What it is | Size on disk (MiB) |
 |---|---|---|
@@ -36,12 +36,12 @@ RAM picture (see below).
 | `Vosk` | 0.3.38 | only for `libvosk.dll` and its MinGW runtime DLLs; the harness calls libvosk itself (see Vosk below) |
 | `Whisper.net` + `Whisper.net.Runtime` | 1.9.1 | whisper.cpp, CPU build (AVX2, OpenMP); GPU runtimes are not referenced |
 
-Dev venv for the keyword generator: `%LOCALAPPDATA%\ClaudePetryk\venvs\kws-tools` with `sentencepiece` 0.2.3 only.
+Dev venv for the keyword generator: `%LOCALAPPDATA%\Petryk\venvs\kws-tools` with `sentencepiece` 0.2.3 only.
 
 ## Build and run
 
 ```
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dotnet.ps1 build tools\kws-bench\KwsBench -c Release
+dotnet build tools\kws-bench\KwsBench -c Release
 cd tools\kws-bench
 # the .NET 10 runtime is per user, so tell the apphost where it is (Git Bash: DOTNET_ROOT="$LOCALAPPDATA\Microsoft\dotnet")
 set DOTNET_ROOT=%LOCALAPPDATA%\Microsoft\dotnet
@@ -63,7 +63,7 @@ against the main lists and the sweep rewrite.
 Audio is fed in `--chunk-ms` pieces (default 20 ms) as fast as possible; `--realtime` sleeps to 1x speed like a
 microphone. One engine configuration per process run, so the CPU and memory numbers belong to that configuration.
 `--lead-in S` feeds S seconds of silence before each file (times stay file-relative), so streaming models are
-warm at the first word. Tried for the benchmark: no gain (see `docs/KWS_BENCHMARK.md`), so it is off by default.
+warm at the first word. Tried for the benchmark: no gain (see `docs/WAKE_WORD.md`), so it is off by default.
 
 ### Output (JSON Lines on stdout, or `--out FILE.jsonl` with the summary also on stderr)
 
@@ -100,8 +100,8 @@ Keywords file: one keyword per line, model tokens separated by spaces, optional 
 same before loading, because the native side fails without a useful message):
 
 ```
-%LOCALAPPDATA%\ClaudePetryk\venvs\kws-tools\Scripts\python.exe -I -X utf8 keywords\make_keywords.py ^
-    %LOCALAPPDATA%\ClaudePetryk\models\sherpa\sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01 ^
+%LOCALAPPDATA%\Petryk\venvs\kws-tools\Scripts\python.exe -I -X utf8 keywords\make_keywords.py ^
+    %LOCALAPPDATA%\Petryk\models\sherpa\sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01 ^
     keywords\gigaspeech.raw.txt keywords\gigaspeech.txt
 ```
 
@@ -142,7 +142,7 @@ A hit is any recognized word matching the keyword regex. `--vosk-no-grammar` run
 0.5-1.0 s trailing silence). Partial hits are noisier than final ones (see the smoke test).
 
 Full language model (`--vosk-no-grammar`): the benchmark's precise mode (no false alarm from ordinary speech; see
-`docs/KWS_BENCHMARK.md`). `--vosk-vad-gate` feeds the recognizers only while Silero hears speech: the last 0.5 s
+`docs/WAKE_WORD.md`). `--vosk-vad-gate` feeds the recognizers only while Silero hears speech: the last 0.5 s
 before speech start is fed first, and the utterance is flushed 0.3 s after speech ends. Decoder settings are read
 from the model's `conf/model.conf`: uk-v3-nano ships `--beam=13.0`, the other small models `--beam=10.0`.
 `models\vosk\vosk-model-small-uk-v3-nano-beam10` is the same model as hard links with only that line changed to
@@ -157,7 +157,7 @@ Vocabulary check (`KwsBench vocab`):
 | pl-0.22 | patrick, patryk, patryku, patryka, patrykiem, patrykowi | (none of the Polish forms) |
 | ru-0.22 | петрик, петрика, патрик | петрику, петриком |
 | uk-v3-nano | петрик, петрику, петрика, патрік | петриком, петрикові, петрік, патрик |
-| uk-v3-small | петрик, петрику, петрика, петриком, петрикові, петрік, патрик, патрік | — |
+| uk-v3-small | петрик, петрику, петрика, петриком, петрикові, петрік, патрик, патрік | - |
 
 Decoys present: en 9 (pattern, patriot, petrol, petra, peter, petro, piotr, patron, metric), pl 13 (patrz, patrzy, patrzę,
 patriota, metryka, pietruszka...), ru 8 (петро, петя, петра, петр, метрика, петрушка, патрон, патриот), uk-nano 5, uk-small 8.
@@ -233,9 +233,9 @@ DLL pages) and peak commit are true peaks.
 | Vosk en + pl + ru in one process (smoke clips) | 86 | 1.1 % | 449 MB | 483 MB | 856 MB |
 | Vosk uk-v3-small grammar + decoys | 31.4 | 0.39 % | 644 MB | 678 MB | 1567 MB |
 | Vosk uk-v3-nano, full LM | 162 | 2.0 % | 201 MB | 379 MB | 1262 MB |
-| Whisper tiny per VAD segment, auto language (smoke clips) | 1.8 s per segment, 4 threads busy | — | 111 MB | 295 MB | 757 MB |
-| Whisper base per VAD segment, auto language (smoke clips) | 3.8 s per segment | — | 178 MB | 408 MB | 870 MB |
-| KWS + Whisper tiny verifier, actx 128, 4 candidate languages (smoke clips) | 1.0 s per call | — | 142 MB | 323 MB | 787 MB |
+| Whisper tiny per VAD segment, auto language (smoke clips) | 1.8 s per segment, 4 threads busy | - | 111 MB | 295 MB | 757 MB |
+| Whisper base per VAD segment, auto language (smoke clips) | 3.8 s per segment | - | 178 MB | 408 MB | 870 MB |
+| KWS + Whisper tiny verifier, actx 128, 4 candidate languages (smoke clips) | 1.0 s per call | - | 142 MB | 323 MB | 787 MB |
 
 ## What the benchmark should know
 

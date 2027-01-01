@@ -15,7 +15,7 @@ PETRYK @PETRIK
 PETRICK @PETRIK
 PYETRIK @PETRIK
 # uk Петрик as the English model hears a real Slavic voice (unaspirated /p/ -> B, /ɛ/ -> A, /t/ -> D or TH);
-# chosen on the user's own recording, kept only when picked independently on both halves of the calls.
+# chosen on a recording of my voice, kept only when picked independently on both halves of the calls.
 # Boost 0.5 (half the global score) so they do not crowd the spellings above out of the search beam.
 BADRICK :0.5 @PETRIK
 BATHRIC :0.5 @PETRIK

@@ -35,7 +35,7 @@ Code copied or adapted from other projects is listed in `THIRD_PARTY_NOTICES.md`
 | Piper voice `en_US-joe-medium` (`.onnx`, `.onnx.json`, `MODEL_CARD`) | rhasspy/piper-voices @ `0e65c26a` | https://huggingface.co/rhasspy/piper-voices/tree/0e65c26a78e9a841beb05f417d0240aca74d38cb/en/en_US/joe/medium/ | onnx `abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2`<br>json `9b91a652090ffa8a49e36569afa9acc8ead2b3a22a950e8e6ca11914f3e85d56`<br>card `4b319248135916e8f5433ce7a9fe5271026b05cb598bab05807b22cb17fd129b` | repo MIT; dataset CC0 | Dev only: synthetic speech for the KWS corpus (`models\piper\`); not shipped |
 | Piper voice `en_US-libritts_r-medium` (`.onnx`, `.onnx.json`, `MODEL_CARD`) | rhasspy/piper-voices @ `0e65c26a` | https://huggingface.co/rhasspy/piper-voices/tree/0e65c26a78e9a841beb05f417d0240aca74d38cb/en/en_US/libritts_r/medium/ | onnx `10bb85e071d616fcf4071f369f1799d0491492ab3c5d552ec19fb548fac13195`<br>json `b471dc60d2d8335e819c393d196d6fbf792817f40051257b269878505bc9afb3`<br>card `0ccde6927e5bb4d743f4ea39618a9387ba18cca3351220a8a9cfdbc68b30fcb9` | repo MIT; dataset CC BY 4.0 (904 speakers) | Dev only: synthetic speech for the KWS corpus (`models\piper\`); not shipped |
 | Piper voice `en_GB-alan-medium` (`.onnx`, `.onnx.json`, `MODEL_CARD`) | rhasspy/piper-voices @ `0e65c26a` | https://huggingface.co/rhasspy/piper-voices/tree/0e65c26a78e9a841beb05f417d0240aca74d38cb/en/en_GB/alan/medium/ | onnx `149984ff0aedb53d9d5a0051f5ce5d0532bca5237d7a8f16ec624d4d98904dd1`<br>json `7031e69a78c5341023de991664157704abc5c2e1e8068cdf0e91c7338fcfe685`<br>card `ad2fe3b0a3de14084a6704e2ec4649b4d237ffae288935deed405685b25f1228` | repo MIT; dataset Mycroft AI, all rights reserved, not for commercial use | Dev only: synthetic speech for the KWS corpus (`models\piper\`); not shipped |
-| sherpa-onnx KWS model `sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01` (tar.bz2) | release tag `kws-models` | https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2 | `f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a` | Apache-2.0 (model README) | App at run time (read from `%LOCALAPPDATA%\ClaudePetryk\models\sherpa\`, not inside the exe; the fp32 chunk-16 files) and the benchmark: English BPE keyword spotter |
+| sherpa-onnx KWS model `sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01` (tar.bz2) | release tag `kws-models` | https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2 | `f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a` | Apache-2.0 (model README) | App at run time (read from `%LOCALAPPDATA%\Petryk\models\sherpa\`, not inside the exe; the fp32 chunk-16 files) and the benchmark: English BPE keyword spotter |
 | sherpa-onnx KWS model `sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20` (tar.bz2) | release tag `kws-models` | https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20.tar.bz2 | `68447f4fbc67e70eee3a93961f36e81e98f47aef73ce7e7ca00885c6cd3616a6` | Not stated in the archive or on its docs page (the other sherpa-onnx KWS models are Apache-2.0) | Dev benchmark `tools/kws-bench` only, not shipped: newest KWS model, Chinese + English; English units are ARPAbet phones. Extracted to `models\sherpa\` |
 | Silero VAD `silero_vad.onnx` (sherpa-onnx copy) | release tag `asr-models`, asset of 2025-07-11 | https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx | `9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6` | MIT (snakers4/silero-vad) | App at run time (`models\sherpa\silero_vad.onnx`, not inside the exe) and the benchmark: voice activity detection |
 | `test_silero_vad.wav` (sherpa-onnx test audio) | release tag `asr-models`, asset of 2025-09-26 | https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/test_silero_vad.wav | `89f17d9c94c4b31eb320f424628bcbc920abaddbee6e2760fd868bfb1d9a2e47` | Not stated (sherpa-onnx test asset) | Smoke and CPU tests of `tools/kws-bench`; stays in `downloads\sherpa-test-silero-vad-wav\` |
@@ -48,7 +48,7 @@ Code copied or adapted from other projects is listed in `THIRD_PARTY_NOTICES.md`
 | Whisper `ggml-base.bin` (multilingual) | ggerganov/whisper.cpp @ `5359861c` | https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin | `60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe` | MIT | Dev benchmark `tools/kws-bench` only, not shipped. Copied to `models\whisper\` |
 | Whisper `ggml-tiny-q5_1.bin` (multilingual, 5-bit) | ggerganov/whisper.cpp @ `5359861c` | https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin | `818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7` | MIT | Dev benchmark `tools/kws-bench` only, not shipped. Copied to `models\whisper\` |
 | Whisper `ggml-base-q5_1.bin` (multilingual, 5-bit) | ggerganov/whisper.cpp @ `5359861c` | https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin | `422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898` | MIT | Dev benchmark `tools/kws-bench` only, not shipped. Copied to `models\whisper\` |
-| sentencepiece (Python wheel, cp313 win_amd64) | 0.2.3 | https://pypi.org/project/sentencepiece/0.2.3/ (file: https://files.pythonhosted.org/packages/a3/39/41b3c56beb8ced46bfb346a638ca588741fcd10b6e1143d9143787e1c66d/sentencepiece-0.2.3-cp313-cp313-win_amd64.whl) | `84e9def430ca8cc848b84adb304ffb77bff151cfc7dc66eb881f0385258f536b` | Apache-2.0 | Dev-only: BPE tokens for the KWS keywords file (`tools/kws-bench/keywords/make_keywords.py`). Installed offline into `%LOCALAPPDATA%\ClaudePetryk\venvs\kws-tools` |
+| sentencepiece (Python wheel, cp313 win_amd64) | 0.2.3 | https://pypi.org/project/sentencepiece/0.2.3/ (file: https://files.pythonhosted.org/packages/a3/39/41b3c56beb8ced46bfb346a638ca588741fcd10b6e1143d9143787e1c66d/sentencepiece-0.2.3-cp313-cp313-win_amd64.whl) | `84e9def430ca8cc848b84adb304ffb77bff151cfc7dc66eb881f0385258f536b` | Apache-2.0 | Dev-only: BPE tokens for the KWS keywords file (`tools/kws-bench/keywords/make_keywords.py`). Installed offline into `%LOCALAPPDATA%\Petryk\venvs\kws-tools` |
 | NuGet `org.k2fsa.sherpa.onnx` | 2.0.3 | https://api.nuget.org/v3-flatcontainer/org.k2fsa.sherpa.onnx/2.0.3/org.k2fsa.sherpa.onnx.2.0.3.nupkg | `911e5806313549a0ec2224ed7af1ba75e4fc0a313fbe9e8b2c54cdc06975eadb` | Apache-2.0 | App (inside the published exe since phase 4b) and the benchmark harness `tools/kws-bench/KwsBench`: sherpa-onnx C# API (KWS, VAD) |
 | NuGet `org.k2fsa.sherpa.onnx.runtime.win-x64` | 2.0.3 | https://api.nuget.org/v3-flatcontainer/org.k2fsa.sherpa.onnx.runtime.win-x64/2.0.3/org.k2fsa.sherpa.onnx.runtime.win-x64.2.0.3.nupkg | `81700a55c167e09500ee0f528bfc333e97f052faffe58bc8be78779ad90dc3cf` | Apache-2.0 (sherpa-onnx); `onnxruntime.dll` MIT | App (inside the published exe) and the benchmark harness: native `sherpa-onnx-c-api.dll` and `onnxruntime.dll` 1.28.2, win-x64 |
 | NuGet `org.k2fsa.sherpa.onnx.runtime.android-arm64` | 2.0.3 | https://api.nuget.org/v3-flatcontainer/org.k2fsa.sherpa.onnx.runtime.android-arm64/2.0.3/org.k2fsa.sherpa.onnx.runtime.android-arm64.2.0.3.nupkg | `4efc5ebfc53f7d6ca8dfa0fa375ef447df8266045871968ec74075342922395b` | Apache-2.0 | Dev benchmark harness `tools/kws-bench/KwsBench`, not shipped: transitive dependency of org.k2fsa.sherpa.onnx, other platform, not used |
@@ -70,7 +70,7 @@ Code copied or adapted from other projects is listed in `THIRD_PARTY_NOTICES.md`
 
 ## NuGet packages (test project only, not shipped)
 
-Restored on 2026-12-05 by `dotnet restore` of `tests/ClaudePetryk.Tests` (and `tests/ClaudePetryk.Tap.Tests`, same set and versions) from the official feed https://api.nuget.org/v3/index.json
+Restored on 2026-12-05 by `dotnet restore` of `tests/Petryk.Tests` (and `tests/Petryk.Tap.Tests`, same set and versions) from the official feed https://api.nuget.org/v3/index.json
 (file URL: `https://api.nuget.org/v3-flatcontainer/<id>/<version>/<id>.<version>.nupkg`, id in lower case).
 Versions are those of the in-box xunit template of SDK 10.0.404. Direct references: xunit, xunit.runner.visualstudio, Microsoft.NET.Test.Sdk; the rest come in transitively.
 SHA-256 is of the `.nupkg` in `%USERPROFILE%\.nuget\packages`. The app's own packages are in the table above.
@@ -93,9 +93,9 @@ SHA-256 is of the `.nupkg` in `%USERPROFILE%\.nuget\packages`. The app's own pac
 
 ## NuGet packages for NativeAOT publish (SDK toolchain)
 
-Pulled by the SDK from https://api.nuget.org/v3/index.json on 2026-12-05 (first AOT publish in phase 0) and used by
-`src/ClaudePetryk.Tap` (`PublishAot`). The NativeAOT runtime from `runtime.win-x64.Microsoft.DotNet.ILCompiler` is linked into
-`claudepetryk-tap.exe`. SHA-256 is of the `.nupkg` in `%USERPROFILE%\.nuget\packages`.
+Pulled by the SDK from https://api.nuget.org/v3/index.json on 2026-12-05 (first AOT publish) and used by
+`src/Petryk.Tap` (`PublishAot`). The NativeAOT runtime from `runtime.win-x64.Microsoft.DotNet.ILCompiler` is linked into
+`petryk-tap.exe`. SHA-256 is of the `.nupkg` in `%USERPROFILE%\.nuget\packages`.
 
 | Package | Version | SHA-256 | License |
 |---|---|---|---|
@@ -108,24 +108,25 @@ Pulled by the SDK from https://api.nuget.org/v3/index.json on 2026-12-05 (first 
 - .NET SDK, 2026-12-05: picked from the release metadata https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json
   (`latest-sdk` 10.0.404, release 10.0.15 of 2026-11-10). The zip (303,618,098 bytes) matched the SHA-512 published there:
   `330ddd2665b43cd2e428216a0d8ea1ac7bb19b5434fdc530e62010dc3b52823a620bf95489d628e1ed6f5122401793ee4887cca4a019122361a1231497f632ee`.
-  `dotnet.exe` carries a valid Microsoft Authenticode signature. The zip is kept in `%LOCALAPPDATA%\ClaudePetryk\downloads\dotnet-sdk\10.0.404\`.
+  `dotnet.exe` carries a valid Microsoft Authenticode signature. The zip is kept in `%LOCALAPPDATA%\Petryk\downloads\dotnet-sdk\10.0.404\`.
 - Pillow, 2026-12-05: latest release on PyPI (13.0.0, uploaded 2026-10-16), picked from https://pypi.org/pypi/pillow/json.
-  The wheel (7,284,777 bytes) matched the SHA-256 published there; a copy is kept in `%LOCALAPPDATA%\ClaudePetryk\downloads\pillow\13.0.0\`.
+  The wheel (7,284,777 bytes) matched the SHA-256 published there; a copy is kept in `%LOCALAPPDATA%\Petryk\downloads\pillow\13.0.0\`.
   `requirements.txt` also accepts the cp314 wheel (`f7cbb7a64e7ec664775195e4f81923bc8a93d9451b963f844e59118f63147a7a`, same PyPI metadata)
   so a Python 3.14 venv works too; that wheel was not downloaded.
 - Piper TTS (dev tool), 2026-12-05: `piper-tts` 1.8.0 from PyPI (OHF-Voice/piper1-gpl, the maintained successor of the
   archived rhasspy/piper; 1.9.0 of 2026-12-03 was two days old and renames the package, so 1.8.0 was pinned). It and its
-  dependencies were fetched with `pip download --only-binary=:all:` into `%LOCALAPPDATA%\ClaudePetryk\downloads\pypi-tts\`;
+  dependencies were fetched with `pip download --only-binary=:all:` into `%LOCALAPPDATA%\Petryk\downloads\pypi-tts\`;
   every wheel matched the SHA-256 in the PyPI JSON API, then was installed offline into `tools/kws-bench/.venv`.
   Pinned with hashes in `tools/kws-bench/requirements-tts.txt`.
 - Piper voices, 2026-12-05: https://huggingface.co/rhasspy/piper-voices at revision `0e65c26a78e9a841beb05f417d0240aca74d38cb` (2026-12-04),
   downloaded as `https://huggingface.co/rhasspy/piper-voices/resolve/0e65c26a78e9a841beb05f417d0240aca74d38cb/<folder>/<file>`. Every `.onnx` matched the
   LFS SHA-256 and size from the HF API (`/api/models/rhasspy/piper-voices/tree/<rev>/<folder>`); every `.onnx.json` and
   `MODEL_CARD` matched its git blob SHA-1 from the same API. `.onnx` + `.onnx.json` were moved to
-  `%LOCALAPPDATA%\ClaudePetryk\models\piper\` (1.4 GB); model cards and `SHA256SUMS.txt` stay in
-  `%LOCALAPPDATA%\ClaudePetryk\downloads\piper-voices\`. Dataset licences are taken from each `MODEL_CARD`.
+  `%LOCALAPPDATA%\Petryk\models\piper\` (1.4 GB); model cards and `SHA256SUMS.txt` stay in
+  `%LOCALAPPDATA%\Petryk\downloads\piper-voices\`. Dataset licences are taken from each `MODEL_CARD`.
 - Several voice datasets are non-commercial or unclear (en_US-ryan, ru_RU-ruslan, en_US-lessac, en_GB-alan, ru_RU-irina,
   en_US-amy). They only generate the local, git-ignored benchmark corpus; neither voices nor generated audio are shipped or committed.
+  The exception is `tests/data/calls.wav`, made with gosia, darkman and joe, whose recordings are CC0.
 - Windows SAPI5/OneCore voices used by `tools/kws-bench/winvoice.ps1` are part of Windows; nothing was downloaded for them.
 - KWS benchmark models (`tools/kws-bench`), 2026-12-05: the sherpa-onnx release `kws-models` lists five models
   (gigaspeech 3.3M and its `-mobile` int8 repack, wenetspeech 3.3M (Chinese) and `-mobile`, zh-en 3M of 2025-12-20);
@@ -134,12 +135,12 @@ Pulled by the SDK from https://api.nuget.org/v3/index.json on 2026-12-05 (first 
   https://alphacephei.com/vosk/models/model-list.json (SHA-256 computed locally). Whisper files matched the LFS SHA-256
   from https://huggingface.co/api/models/ggerganov/whisper.cpp/tree/main (repo revision `5359861c739e955e79d9a303bcbc70fb988958b1`);
   the sentencepiece wheel matched the SHA-256 in https://pypi.org/pypi/sentencepiece/0.2.3/json.
-  Each file went into its own new folder `%LOCALAPPDATA%\ClaudePetryk\downloads\<name>\` (kept there); archives were listed
+  Each file went into its own new folder `%LOCALAPPDATA%\Petryk\downloads\<name>\` (kept there); archives were listed
   and extracted by a script run with `python -I` that rejects absolute paths, `..` and links (`tarfile` `filter='data'`).
-  Models live in `%LOCALAPPDATA%\ClaudePetryk\models\{sherpa,vosk,whisper}\` (about 1.4 GB with both Ukrainian Vosk models).
+  Models live in `%LOCALAPPDATA%\Petryk\models\{sherpa,vosk,whisper}\` (about 1.4 GB with both Ukrainian Vosk models).
 - NuGet packages of `tools/kws-bench/KwsBench`, 2026-12-05: restored from https://api.nuget.org/v3/index.json; SHA-256 is of the
   `.nupkg` in `%USERPROFILE%\.nuget\packages`. `org.k2fsa.sherpa.onnx` 2.0.3 depends on all nine platform runtime packages,
   so all nine were downloaded; only the win-x64 one reaches the build output.
-- App packages, 2026-12-06 (phase 4b): `NAudio.Wasapi` 3.3.0 (with `NAudio.Core` 3.3.0 and `System.Numerics.Tensors` 9.0.0), the two
+- App packages, 2026-12-06: `NAudio.Wasapi` 3.3.0 (with `NAudio.Core` 3.3.0 and `System.Numerics.Tensors` 9.0.0), the two
   sherpa-onnx packages and `Vosk` above, restored from https://api.nuget.org/v3/index.json. The single-file publish bundles only the
   win-x64 native files. Licence texts of everything inside the exe: `THIRD_PARTY_NOTICES.md`.

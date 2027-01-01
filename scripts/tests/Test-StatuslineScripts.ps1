@@ -14,10 +14,10 @@ $realHashBefore = if (Test-Path -LiteralPath $realSettings) { (Get-FileHash -Lit
 $realLocalAppData = $env:LOCALAPPDATA
 $root = Join-Path (Split-Path $scriptsDir) ('artifacts\test-tmp\statusline-' + [guid]::NewGuid().ToString('N'))
 $env:LOCALAPPDATA = Join-Path $root 'LocalAppData'
-$dataDir = Get-ClaudePetrykDataDir
+$dataDir = Get-PetrykDataDir
 $recordPath = Join-Path $dataDir 'statusline_install.json'
 $wrapPath = Join-Path $dataDir 'statusline_tap.json'
-$tap = Join-Path $root 'Programs\ClaudePetryk\claudepetryk-tap.exe'
+$tap = Join-Path $root 'Programs\Petryk\petryk-tap.exe'
 [void](New-Item -ItemType File -Force -Path $tap)
 $tapCommand = $tap.Replace('\', '/')
 # Non-ASCII built from escapes: Windows PowerShell 5.1 reads BOM-less .ps1 files as ANSI.
@@ -213,7 +213,7 @@ try {
     }
 
     Test-Case 'install refuses: tap path with a space' {
-        $spaced = Join-Path $root 'Program Files X\claudepetryk-tap.exe'
+        $spaced = Join-Path $root 'Program Files X\petryk-tap.exe'
         [void](New-Item -ItemType File -Force -Path $spaced)
         $path = New-SettingsFile $claudeStyle
         $before = Get-Bytes $path
@@ -328,9 +328,9 @@ try {
         Test-Case "install fails cleanly when settings.json cannot be replaced ($($case[0]))" {
             $path = New-SettingsFile $case[1]
             $before = Get-Bytes $path
-            [void](New-Item -ItemType Directory -Path "$path.claudepetryk.tmp") # the temp file cannot be created
+            [void](New-Item -ItemType Directory -Path "$path.petryk.tmp") # the temp file cannot be created
             [IO.File]::SetLastWriteTimeUtc($path, $old)
-            Assert-Throws { Invoke-Install -SettingsPath $path -TapPath $tap } 'claudepetryk.tmp'
+            Assert-Throws { Invoke-Install -SettingsPath $path -TapPath $tap } 'petryk.tmp'
             Assert-NothingWritten $path $before
             Assert-Equal $old ([IO.File]::GetLastWriteTimeUtc($path)) 'settings.json was not rewritten'
         }
@@ -341,13 +341,13 @@ try {
         $original = Get-Bytes $path
         Invoke-Install -SettingsPath $path -TapPath $tap
         $installed = Get-Bytes $path
-        [void](New-Item -ItemType Directory -Path "$path.claudepetryk.tmp")
+        [void](New-Item -ItemType Directory -Path "$path.petryk.tmp")
         [IO.File]::SetLastWriteTimeUtc($path, $old)
-        Assert-Throws { Invoke-Restore } 'claudepetryk.tmp'
+        Assert-Throws { Invoke-Restore } 'petryk.tmp'
         Assert-True (Test-SameBytes (Get-Bytes $path) $installed) 'settings.json unchanged'
         Assert-Equal $old ([IO.File]::GetLastWriteTimeUtc($path)) 'settings.json was not rewritten'
         Assert-True (Test-Path -LiteralPath $recordPath) 'record kept for a later retry'
-        Remove-Scratch "$path.claudepetryk.tmp"
+        Remove-Scratch "$path.petryk.tmp"
         Invoke-Restore
         Assert-True (Test-SameBytes (Get-Bytes $path) $original) 'the retry restores byte for byte'
     }
@@ -359,7 +359,7 @@ try {
     }
 
     # --- end to end with the published tap: the wrap config written here must drive the real exe -----
-    $realTap = Join-Path (Split-Path $scriptsDir) 'artifacts\tap\claudepetryk-tap.exe'
+    $realTap = Join-Path (Split-Path $scriptsDir) 'artifacts\tap\petryk-tap.exe'
     $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
     if ((Test-Path -LiteralPath $realTap) -and (Test-Path -LiteralPath $bash)) {
         Test-Case 'end to end: tap runs the original command byte for byte (bash -c, as Claude Code)' {

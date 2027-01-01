@@ -1,0 +1,12 @@
+bin/
+obj/
+artifacts/
+TestResults/
+.vs/
+*.user
+__pycache__/
+.venv/
+tools/kws-bench/out/
+tools/kws-bench/corpus/
+docs/recon/
+/models/
